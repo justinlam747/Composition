@@ -5,6 +5,7 @@ import { directorSession, useDirector } from '../core/directorSession';
 import { saveCurrentProject } from '../core/projectSession';
 import type { SavedSet } from '../core/sets';
 import { studio, useStudio } from '../core/store';
+import { startWalkthrough } from '../scene/walkthrough';
 
 export default function EnvironmentPanel() {
   const editor = useStudio(), projectId = editor.project.id;
@@ -18,7 +19,7 @@ export default function EnvironmentPanel() {
   const staging = !!editor.preview && !!state.proposal?.actions.some(action => action.kind === 'generate_environment');
   const environment = staging ? editor.preview!.environment : editor.project.environment;
   const proposal = state.proposal?.actions.some(action => action.kind === 'generate_environment') && !['applied', 'cancelled'].includes(state.proposal.status) ? state.proposal : undefined;
-  const blocked = busy || state.busy || editor.exporting || editor.phoneControl;
+  const blocked = busy || state.busy || editor.exporting || editor.phoneControl || editor.walkthrough;
   async function run(action: () => Promise<void>) {
     if (busy) return; setBusy(true); setError('');
     try { await action(); } catch (reason) { setError((reason as Error).message); } finally { setBusy(false); }
@@ -31,6 +32,7 @@ export default function EnvironmentPanel() {
     <div className="environment-section-heading"><h3>Environment</h3><p className="panel-copy">Create environments in Director. Attach an image and ask to follow the reference, or describe the surroundings you want.</p></div>
     {environment && <fieldset disabled={blocked || !!editor.preview && !staging} className="skybox-controls environment-current"><h3>{environment.name}</h3>
       <p className="panel-copy">Align the floor and scale to your characters. Surroundings stay fixed; foreground props use normal object controls.</p>
+      {!staging && <><button className="button primary" onClick={() => void run(startWalkthrough)}>Walk environment</button><p className="panel-copy">WASD or arrow keys to move, drag to look, Escape to exit. Walk at a fixed height; collisions are not enabled yet.</p></>}
       <details className="environment-adjustments"><summary>Edit transforms</summary><div className="skybox-controls">
       {(['position', 'rotation'] as const).map(field => <div key={field} className="environment-transform">{(['X', 'Y', 'Z'] as const).map((axis, i) => <label key={axis}>{field === 'position' ? 'Position' : 'Rotation'} {axis}<input aria-label={`Environment ${field} ${axis}`} type="number" step={field === 'position' ? '.1' : '1'} value={environment[field][i]} onChange={event => { const value = event.target.valueAsNumber; if (Number.isFinite(value)) { const vector = [...environment[field]] as Environment['position']; vector[i] = value; update({ [field]: vector }); } }} /></label>)}</div>)}
       <label>Scale<input aria-label="Environment scale" type="number" min=".001" max="1000" step=".1" value={environment.scale} onChange={event => { const scale = event.target.valueAsNumber; if (Number.isFinite(scale) && scale >= .001 && scale <= 1000) update({ scale }); }} /></label>
