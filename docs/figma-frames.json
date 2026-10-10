@@ -1,0 +1,804 @@
+{
+  "schemaVersion": 1,
+  "project": "Composition",
+  "fileKey": "8QbkXPXUt8ZqyrL9S7GwLe",
+  "fileUrl": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe",
+  "index": {
+    "ref": "F00",
+    "nodeId": "44:324",
+    "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=44-324"
+  },
+  "capturedAt": "2026-10-10",
+  "sourceRevision": "56028d0",
+  "sourceProjects": {
+    "Composition": { "path": ".", "revision": "56028d0" },
+    "Composition waitlist": { "path": "../composition-waitlist", "revision": "6965836" }
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "scope": {
+    "desktopBrowser": true,
+    "nativeIOS": false,
+    "mobileLayouts": false,
+    "screenStateCount": 37
+  },
+  "referencePolicy": "Keep each ref stable. Preserve existing node IDs when possible; record a replacement node ID if a frame is rebuilt. Add a new suffix or unused reference for new states. Never renumber existing references.",
+  "editability": {
+    "interface": "Native editable text, vectors, controls, and layout layers.",
+    "renderedContent": "Three.js canvases and discrete image/video previews are raster snapshots.",
+    "reusableComponents": [
+      "F02",
+      "F03"
+    ],
+    "limitations": [
+      "Figma Starter MCP tool-call limit stopped further shared-component conversion, capture cleanup, and detailed in-Figma audits. Other screens were successfully captured as native editable layers.",
+      "Use F00 links as the canonical frame references. Original layout-reference captures for F02 (3:2) and F03 (5:272) remain in the file pending cleanup."
+    ]
+  },
+  "fixtures": {
+    "isolated": true,
+    "userSavedProjectsUsed": false,
+    "paidProviderCalls": false,
+    "signupSubmitted": false,
+    "description": "Separate temporary API with repository test providers and representative scenes. Per-frame limitations describe simulated generation and disconnected phone states."
+  },
+  "frames": [
+    {
+      "ref": "F01",
+      "title": "Landing",
+      "key": "landing",
+      "nodeId": "40:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=40-324",
+      "route": "http://localhost:8787/",
+      "sourceFiles": [
+        "../composition-waitlist/public/index.html",
+        "../composition-waitlist/public/styles.css",
+        "../composition-waitlist/public/app.js",
+        "../composition-waitlist/src/scene.js"
+      ],
+      "stateRecipe": "Harness renders the actual separate waitlist project's public HTML, stylesheet and scripts, with its existing scene assets. Capture the idle signup form.",
+      "fixtureLimitations": [
+        "No signup submission is performed. The native WebGL scene is a visual snapshot within an editable surrounding page."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "40:324"
+    },
+    {
+      "ref": "F02",
+      "title": "Projects",
+      "key": "home",
+      "nodeId": "4:1754",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=4-1754",
+      "route": "/",
+      "sourceFiles": [
+        "src/components/HomePage.tsx",
+        "src/components/ProjectPreviewImage.tsx",
+        "src/scene/projectPreview.ts",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Show the actual Projects page after six temporary fixtures are saved: Studio composition, Camera study, Lift and wave, Workshop take, Object study, Motion draft. Default All projects and Last edited.",
+      "fixtureLimitations": [
+        "Project names and content are representative temporary fixtures on mock API3010, not the user's project list."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native layers with reusable component instances",
+      "captureNodeId": "3:2"
+    },
+    {
+      "ref": "F03",
+      "title": "Projects Empty",
+      "key": "home-empty",
+      "nodeId": "6:272",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=6-272",
+      "route": "/",
+      "sourceFiles": [
+        "src/components/HomePage.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Harness clears only the isolated API3010 project records before mounting HomePage; wait for Your first take starts here.",
+      "fixtureLimitations": [
+        "Temporary capture database only; no user's saved projects are deleted."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native layers with reusable component instances",
+      "captureNodeId": "5:272"
+    },
+    {
+      "ref": "F04",
+      "title": "New Project",
+      "key": "project-name",
+      "nodeId": "7:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=7-324",
+      "route": "/",
+      "sourceFiles": [
+        "src/components/HomePage.tsx",
+        "src/components/ProjectNameDialog.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "From populated Projects, click New project; fill Project name with Workshop study; leave the real modal open without submitting.",
+      "fixtureLimitations": [
+        "Modal only; the New project action is not confirmed."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "7:324"
+    },
+    {
+      "ref": "F05",
+      "title": "Delete Project",
+      "key": "project-delete",
+      "nodeId": "8:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=8-324",
+      "route": "/",
+      "sourceFiles": [
+        "src/components/HomePage.tsx",
+        "src/components/ProjectDeleteDialog.tsx",
+        "src/components/DropdownMenu.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "From populated Projects, open Project actions for Studio composition, then Delete; leave the confirmation dialog open.",
+      "fixtureLimitations": [
+        "Deletion is not confirmed; named project is a temporary fixture."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "8:324"
+    },
+    {
+      "ref": "F06",
+      "title": "Scene",
+      "key": "editor",
+      "nodeId": "11:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=11-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/Editor.tsx",
+        "src/scene/Viewport.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open a static copy of the capture-studio fixture: gray mannequin, Oak workbench and shot camera. Remove tracks/clips from the copy; choose Scene; Orbit view; no selection; paused.",
+      "fixtureLimitations": [
+        "Representative scene fixture is independent of user scenes."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "11:324"
+    },
+    {
+      "ref": "F07",
+      "title": "Pose Inspector",
+      "key": "inspector",
+      "nodeId": "12:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=12-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/Editor.tsx",
+        "src/components/Inspector.tsx",
+        "src/components/HumanoidAppearanceControls.tsx",
+        "src/components/ObjectFields.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open static capture-studio; select humanoid and Whole character / Move in global position mode; show the existing floating Pose controls and appearance section.",
+      "fixtureLimitations": [
+        "Whole-character inspector state only; joint/prop variants are not separate captured keys in this manifest."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "12:324"
+    },
+    {
+      "ref": "F08",
+      "title": "Shot Camera",
+      "key": "shot",
+      "nodeId": "13:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=13-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/scene/Viewport.tsx",
+        "src/scene/cameraNavigation.ts",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open static capture-studio, then click the actual Camera view control; show shot frame at the existing camera pose; paused.",
+      "fixtureLimitations": [
+        "Camera is the fixture's makeCamera pose, not a live phone feed."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "13:324"
+    },
+    {
+      "ref": "F09",
+      "title": "Animation Blocks",
+      "key": "animation",
+      "nodeId": "14:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=14-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/Editor.tsx",
+        "src/components/TimelinePanel.tsx",
+        "src/components/AnimationTimeline.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Load the checked-in Spider-Man demo scene as capture-spider-demo, rename it Spider-Man motion study and disable Demo mode; choose Animate and Camera view; select the first clip and seek .5 seconds into it; pause.",
+      "fixtureLimitations": [
+        "Animation comes from public/demos/spider-man.scene.json; no generation request is made."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "14:324"
+    },
+    {
+      "ref": "F10",
+      "title": "Keyframes",
+      "key": "keys",
+      "nodeId": "15:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=15-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/TimelinePanel.tsx",
+        "src/components/Timeline.tsx",
+        "src/components/TimelineTransport.tsx",
+        "src/components/TimelineModeSelect.tsx",
+        "src/components/TimelineObjectSelect.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open animated capture-studio with 5-second model-position and left-arm tracks; click Animate; select model Position in keyframe mode; hide floating inspector.",
+      "fixtureLimitations": [
+        "Manual scene keyframes, not internal clip-keyframe editing."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "15:324"
+    },
+    {
+      "ref": "F11",
+      "title": "Value Graph",
+      "key": "value",
+      "nodeId": "16:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=16-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/Timeline.tsx",
+        "src/components/ValueTimeline.tsx",
+        "src/components/TimelineTransport.tsx",
+        "src/components/TimelineModeSelect.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open the capture-studio manual timeline; select model Position; choose Value graph in Timeline mode; select the last position key at 5 seconds, displaying its handles and footer fields.",
+      "fixtureLimitations": [
+        "Values are fixture keyframes; no live generated motion."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "16:324"
+    },
+    {
+      "ref": "F12",
+      "title": "Velocity",
+      "key": "velocity",
+      "nodeId": "17:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=17-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/Timeline.tsx",
+        "src/components/VelocityTimeline.tsx",
+        "src/components/TimelineTransport.tsx",
+        "src/components/TimelineModeSelect.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Add a valid fixture velocity track at times 0/2.5/5 with speeds .5/2.8/.7; open Animate, select Position, choose Velocity mode and select the 2.5-second speed key.",
+      "fixtureLimitations": [
+        "Velocity data is constructed valid fixture input rendered by the real editor."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "17:324"
+    },
+    {
+      "ref": "F13",
+      "title": "Scene Objects",
+      "key": "objects",
+      "nodeId": "18:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=18-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/ObjectsPanel.tsx",
+        "src/components/ObjectFields.tsx",
+        "src/components/ObjectModelPreview.tsx",
+        "src/components/HumanoidAppearanceControls.tsx",
+        "src/components/objects.css"
+      ],
+      "stateRecipe": "Open static capture-studio; click Objects; choose Scene objects; mannequin is selected and its real model preview and controls are visible.",
+      "fixtureLimitations": [
+        "Scene object fixture is the built-in mannequin."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "18:324"
+    },
+    {
+      "ref": "F14",
+      "title": "Object Upload",
+      "key": "object-upload",
+      "nodeId": "19:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=19-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/ObjectsPanel.tsx",
+        "src/components/ObjectGenerationPanel.tsx",
+        "src/components/objects.css"
+      ],
+      "stateRecipe": "Open static capture-studio; Objects -> Generate object; retain the default Upload image source and unsubmitted upload form.",
+      "fixtureLimitations": [
+        "No file picker is opened or uploaded in this screen; existing capture-only recent jobs may be displayed if the capture is repeated after object-generated."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "19:324"
+    },
+    {
+      "ref": "F15",
+      "title": "Generated Object",
+      "key": "object-generated",
+      "nodeId": "20:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=20-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/ObjectsPanel.tsx",
+        "src/components/ObjectGenerationPanel.tsx",
+        "src/components/ObjectModelPreview.tsx",
+        "src/components/objects.css"
+      ],
+      "stateRecipe": "Objects -> Generate object -> Describe object; enter A worn leather armchair with wooden legs; invoke the real Generate concept then Generate 3D actions against mock API; wait for preview dimensions and enabled Add to scene; name Leather armchair; do not add.",
+      "fixtureLimitations": [
+        "Mock concept is a 64x64 test panorama. Mock 3D output is tests/fixtures/model.ts textured box, not an actual armchair or a paid Stability result."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "20:324"
+    },
+    {
+      "ref": "F16",
+      "title": "Character Generation",
+      "key": "character",
+      "nodeId": "21:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=21-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/ObjectsPanel.tsx",
+        "src/components/CharacterGenerationPanel.tsx",
+        "src/components/ObjectModelPreview.tsx",
+        "src/components/objects.css"
+      ],
+      "stateRecipe": "Objects -> Generate character; name Workshop performer and describe an adult performer; invoke Generate rigged character against the mock API; wait for enabled Add character to scene and download control; do not add or replace.",
+      "fixtureLimitations": [
+        "Mock Tripo/Meshy result reuses the repository licensed humanoid, renames bones to Mixamo and gives red test materials (tests/fixtures/character.ts). No paid request."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "21:324"
+    },
+    {
+      "ref": "F17",
+      "title": "Saved Objects",
+      "key": "library",
+      "nodeId": "22:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=22-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/ObjectsPanel.tsx",
+        "src/components/ObjectModelPreview.tsx",
+        "src/components/objects.css"
+      ],
+      "stateRecipe": "Objects -> Saved objects; display the temporary saved Oak workbench fixture and Add to scene; leave it unsubmitted.",
+      "fixtureLimitations": [
+        "Library contains only temporary fixture objects."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "22:324"
+    },
+    {
+      "ref": "F18",
+      "title": "Environment",
+      "key": "environment",
+      "nodeId": "23:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=23-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/ObjectsPanel.tsx",
+        "src/components/EnvironmentPanel.tsx",
+        "src/components/SkyboxPanel.tsx",
+        "src/components/objects.css"
+      ],
+      "stateRecipe": "Use real Director composer: A furnished workshop with an editable workbench; Generate set -> Apply against mock API; open Objects -> Environment, expand Edit transforms, name and Save current set as Workshop filming set; show saved set.",
+      "fixtureLimitations": [
+        "World Labs mock is tests/fixtures/environment.ts blue Gaussian wall. Foreground workbench and camera are real procedural/editor objects. No paid environment result; skybox controls retain their ordinary empty state."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "23:324"
+    },
+    {
+      "ref": "F19",
+      "title": "Walk Environment",
+      "key": "walk",
+      "nodeId": "24:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=24-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/scene/Viewport.tsx",
+        "src/scene/walkthrough.ts",
+        "src/components/EnvironmentPanel.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Prepare the same mock filming set as environment, then click Walk environment; wait for real walkthrough-controls overlay; remain stationary.",
+      "fixtureLimitations": [
+        "Walkthrough is over the blue Gaussian fixture, not a generated workshop or physical collision simulation."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "24:324"
+    },
+    {
+      "ref": "F20",
+      "title": "Regenerate Object",
+      "key": "regenerate-object",
+      "nodeId": "25:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=25-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/AIPanel.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Scene menu -> Regenerate -> Object; enter an oak display plinth prompt; click Regenerate against mock API; wait for Generated result, then Preview; leave suggestion un-applied.",
+      "fixtureLimitations": [
+        "Proposal and tiny reference image are mockProviders fixtures; no Gemini call."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "25:324"
+    },
+    {
+      "ref": "F21",
+      "title": "Regenerate Motion",
+      "key": "regenerate-motion",
+      "nodeId": "26:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=26-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/AIPanel.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Scene menu -> Regenerate -> Motion; fill a gentle wave and step-forward prompt; keep the ready form unsubmitted.",
+      "fixtureLimitations": [
+        "Mock provider intentionally does not return Hunyuan Motion results, so this screen captures the form before generation."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "26:324"
+    },
+    {
+      "ref": "F22",
+      "title": "Director",
+      "key": "director",
+      "nodeId": "27:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=27-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/DirectorPanel.tsx",
+        "src/components/DirectorReferences.tsx",
+        "src/components/DirectorProgress.tsx",
+        "src/components/director.css"
+      ],
+      "stateRecipe": "Open static capture-studio and Director; clear the capture-only session; show welcome prompts, attach-images controls, composer, Voice and YOLO; Options remains collapsed.",
+      "fixtureLimitations": [
+        "No microphone session or AI message is started."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "27:324"
+    },
+    {
+      "ref": "F23",
+      "title": "Director Proposal Preview",
+      "key": "director-proposal",
+      "nodeId": "28:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=28-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/DirectorPanel.tsx",
+        "src/components/DirectorReferences.tsx",
+        "src/components/DirectorProgress.tsx",
+        "src/components/director.css",
+        "src/Editor.tsx"
+      ],
+      "stateRecipe": "Open Director; set a valid floor placement at [-1.5,0,0] through studio data; submit Add a desk here to mock API; click Preview and show the real suggestion preview banner and proposal actions.",
+      "fixtureLimitations": [
+        "Placement is fixture state; desk proposal is mock provider output rendered by normal application components and has not been applied."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "28:324"
+    },
+    {
+      "ref": "F24",
+      "title": "Saved Projects Panel",
+      "key": "projects-panel",
+      "nodeId": "29:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=29-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/ProjectsPanel.tsx",
+        "src/Editor.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Scene menu -> Open saved project; wait for the isolated fixture project entries; keep the sidebar open without selecting another project.",
+      "fixtureLimitations": [
+        "Saved projects are temporary capture fixtures."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "29:324"
+    },
+    {
+      "ref": "F25",
+      "title": "Phone Pairing",
+      "key": "phone-camera",
+      "nodeId": "30:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=30-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/PhoneCameraPanel.tsx",
+        "src/components/PhonePairingCard.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open Phone camera; retain Camera mode; click Pair iPhone; wait for real local QR and connection settings.",
+      "fixtureLimitations": [
+        "Temporary relay waits for an iPhone. QR is genuine but no hardware is paired, aligned or recorded. Pairing expiry/address reflect the capture-time local network."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "30:324"
+    },
+    {
+      "ref": "F26",
+      "title": "Character POV Pairing",
+      "key": "phone-pov",
+      "nodeId": "31:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=31-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/PhoneCameraPanel.tsx",
+        "src/components/PhonePairingCard.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open Phone camera; choose Character POV; retain fixture mannequin target; click Pair iPhone and wait for real QR and POV settings.",
+      "fixtureLimitations": [
+        "Temporary relay waits for an iPhone; connected/recording POV states are not simulated."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "31:324"
+    },
+    {
+      "ref": "F27",
+      "title": "Output Ready",
+      "key": "output",
+      "nodeId": "41:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=41-324",
+      "route": "#output",
+      "sourceFiles": [
+        "src/components/OutputPage.tsx",
+        "src/components/OutputImages.tsx",
+        "src/components/OutputPromptField.tsx",
+        "src/components/output.css"
+      ],
+      "stateRecipe": "Load checked-in Spider-Man scene under capture-only ID with Demo off; upload its checked-in guide MP4 to isolated API; set matching sceneSignature and workshop direction with Seedance Fast/480p; click Output; wait for loaded guide and extracted first/last frames; pause.",
+      "fixtureLimitations": [
+        "Preview is the real checked-in public Spider-Man motion guide; fixture direction is representative and not a claim that this guide depicts a workshop. No paid video generation."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "41:324"
+    },
+    {
+      "ref": "F28",
+      "title": "Output References",
+      "key": "output-references",
+      "nodeId": "42:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=42-324",
+      "route": "#output",
+      "sourceFiles": [
+        "src/components/OutputPage.tsx",
+        "src/components/OutputImages.tsx",
+        "src/components/OutputPromptField.tsx",
+        "src/components/output.css"
+      ],
+      "stateRecipe": "Prepare Output Ready; click Generate images against mock API; select image 1 as baseline; upload existing composition-black.png through the real reference-image file input; wait for gallery/reference strips; pause.",
+      "fixtureLimitations": [
+        "Generated first/last pair uses mockProviders one-pixel test image; uploaded appearance reference is the existing Composition logo."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "42:324"
+    },
+    {
+      "ref": "F29",
+      "title": "Output Result",
+      "key": "output-result",
+      "nodeId": "43:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=43-324",
+      "route": "#output",
+      "sourceFiles": [
+        "src/components/OutputPage.tsx",
+        "src/components/OutputImages.tsx",
+        "src/components/OutputPromptField.tsx",
+        "src/components/output.css"
+      ],
+      "stateRecipe": "Prepare Output References; click the enabled Generate with Seedance action against mock API; wait for loaded Generated video and normal download/regenerate UI; pause video at time zero.",
+      "fixtureLimitations": [
+        "Mock video provider echoes the submitted checked-in guide. It is a completed product workflow fixture, not a real Seedance generation."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "43:324"
+    },
+    {
+      "ref": "F30",
+      "title": "Phone Setup",
+      "key": "phone-setup",
+      "nodeId": "32:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=32-324",
+      "route": "/phone-setup.html",
+      "sourceFiles": [
+        "public/phone-setup.html"
+      ],
+      "stateRecipe": "Harness loads the real standalone public/phone-setup.html instructions with inline styling.",
+      "fixtureLimitations": [
+        "Instructions describe real hardware workflow; setup commands are displayed only, not executed by the recipe."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "32:324"
+    },
+    {
+      "ref": "F31",
+      "title": "Phone Receiver",
+      "key": "phone-receiver",
+      "nodeId": "33:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=33-324",
+      "route": "/phone-receiver.html",
+      "sourceFiles": [
+        "public/phone-receiver.html"
+      ],
+      "stateRecipe": "Harness loads actual standalone receiver HTML; capture its initial Camera is disconnected status.",
+      "fixtureLimitations": [
+        "Native phone WebView is not connected; no JPEG/WebRTC frames or latency measurements are supplied."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "33:324"
+    },
+    {
+      "ref": "F06.Menu",
+      "title": "Scene Menu",
+      "key": "menu",
+      "nodeId": "34:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=34-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/Editor.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open animated capture-studio in Scene, then Scene menu; leave the dropdown open with Rename, Undo/Redo, Regenerate, Demo, saved-project, import/export, rig/grid and help controls.",
+      "fixtureLimitations": [
+        "Menu reflects normal fixture state and enabled/disabled actions; no action is confirmed."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "34:324"
+    },
+    {
+      "ref": "F06.Help",
+      "title": "Help and Shortcuts",
+      "key": "help",
+      "nodeId": "35:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=35-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/Editor.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open Scene menu -> Help & shortcuts; leave the real modal open.",
+      "fixtureLimitations": [
+        "Instructions and shortcuts are existing application content."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "35:324"
+    },
+    {
+      "ref": "F09.Minimized",
+      "title": "Minimized Timeline",
+      "key": "timeline-minimized",
+      "nodeId": "36:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=36-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/TimelinePanel.tsx",
+        "src/components/AnimationTimeline.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Load public demo animation as capture-spider-demo, show Animate and shot camera, select first block at +.5s, then click Minimize timeline; remain paused.",
+      "fixtureLimitations": [
+        "Checked-in demo motion, no paid generation."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "36:324"
+    },
+    {
+      "ref": "F21.Redefine",
+      "title": "Redefine Motion",
+      "key": "regenerate-redefine",
+      "nodeId": "37:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=37-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/components/AIPanel.tsx",
+        "src/components/AnimationTimeline.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Load demo blocks and shot camera; select first clip; Scene menu -> Regenerate -> Redefine; fill a request to smooth the web shot while preserving timing; leave unsubmitted.",
+      "fixtureLimitations": [
+        "No Hunyuan generation because mock provider intentionally has no Motion result."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "37:324"
+    },
+    {
+      "ref": "F04.Rename",
+      "title": "Rename Project",
+      "key": "project-rename",
+      "nodeId": "38:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=38-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/Editor.tsx",
+        "src/components/ProjectNameDialog.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open capture-studio in Scene; Scene menu -> Rename project; leave prefilled Project name modal open.",
+      "fixtureLimitations": [
+        "Rename is not submitted."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "38:324"
+    },
+    {
+      "ref": "F06.ClearMotion",
+      "title": "Clear Motion Dialog",
+      "key": "clear-motion",
+      "nodeId": "39:324",
+      "url": "https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=39-324",
+      "route": "#editor",
+      "sourceFiles": [
+        "src/Editor.tsx",
+        "src/styles.css"
+      ],
+      "stateRecipe": "Open capture-studio with motion tracks; Scene menu -> Clear motion; leave confirmation modal open.",
+      "fixtureLimitations": [
+        "Clear all motion is not confirmed."
+      ],
+      "status": "captured",
+      "editableRepresentation": "Native captured layers",
+      "captureNodeId": "39:324"
+    }
+  ]
+}
