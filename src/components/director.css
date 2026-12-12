@@ -60,7 +60,6 @@
 .director-error p, .director-config { font-size: 11px; line-height: 1.6; margin: 0; }
 .director-error button, .director-applied button { background: none; border: 0; color: inherit; }
 .director-error button { align-self: start; }
-.director-error .director-retry { margin-top: 6px; text-decoration: underline; font-size: 11px; padding: 0; }
 .director-config { padding: 10px 0; color: #847965; }
 .director-applied { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0 14px; font-size: 11px; color: #617654; }
 .director-applied span, .director-applied button { display: flex; align-items: center; gap: 5px; font-size: 11px; }
@@ -84,9 +83,6 @@
 .director-composer-actions .director-send { flex-shrink: 0; }
 
 .director-progress { flex: 0 0 auto; padding: 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
-.director-progress-heading, .director-progress-heading > span { display: flex; align-items: center; gap: 7px; }
-.director-progress-heading { justify-content: space-between; font-size: 11px; color: var(--text); }
-.director-progress-heading svg { flex-shrink: 0; }
 .director-progress time { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .director-progress p { margin: 7px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
 .director-progress button { margin-top: 8px; padding: 0; border: 0; background: transparent; color: var(--text); text-decoration: underline; font-size: 11px; }
