@@ -1,170 +1,71 @@
-import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { chromium } from '@playwright/test';
+import { join, resolve } from 'node:path';
 import ffmpeg from 'ffmpeg-static';
-import { createServer } from 'vite';
-import { cutHeading, openLayout, showPointer } from './layout.mjs';
+import { layout, renderHeadings } from './layout.mjs';
 
-const output = 'docs/demo';
-const project = JSON.parse(readFileSync(`${output}/turntable.scene.json`, 'utf8'));
-const { fps, duration } = project;
-const framing = { origin: [700, 300], orbit: [701, 324], pan: [571, 82], settleFrames: 135, pointer: [300, 520] };
-const timing = {
-  select: 0, rotate: 1.5,
-  key: 3, add: 4.1,
-  scrub: 5.5, drag: 6.5, release: 8.3,
-  edit: 9, focus: 9.8, type: 10.2, digit: .2, commit: 11, dismiss: 12,
-  preview: 12.5, play: 13.5, hold: .5,
+const [wide, close] = process.argv.slice(2);
+if (!wide || !close) throw new Error('Pass the wide MOV and the close-up MP4. See scripts/demo/storyboard.md.');
+
+const fps = 30;
+const sources = {
+  wide: { path: resolve(wide), crop: '1408:792:0:62', rate: 60000 / 1001 },
+  close: { path: resolve(close), crop: '1280:720:0:0', rate: 30000 / 1001 },
 };
-const frame = seconds => Math.round(seconds * fps);
-const millis = index => Math.round(index * 1000 / fps);
+// Use source frame numbers at the cut points to exclude the logo and pairing screen.
+const cuts = [
+  { source: sources.wide, start: 364, frames: 114, heading: 'Frame the shot with your iPhone' },
+  { source: sources.close, start: 30, frames: 90, heading: 'Tap Record on the phone' },
+  { source: sources.wide, start: 962, frames: 156, heading: 'The virtual camera follows your phone' },
+];
 
-async function prepare(page, app) {
-  const button = name => app.getByRole('button', { name, exact: true });
-  await app.evaluate(async () => {
-    const { studio } = await import('/src/core/store.ts');
-    studio.patch({ showGrid: false, loop: false });
-    await document.fonts.ready;
-  });
-  await button('Animate').click();
-  await button(project.objects[0].name).click();
-  await page.keyboard.press('Escape');
-
-  // Frame once, then let OrbitControls finish damping before the first frame.
-  await page.mouse.move(...framing.origin);
-  await page.mouse.down();
-  await page.mouse.move(...framing.orbit);
-  await page.mouse.up();
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.move(...framing.pan);
-  await page.mouse.up({ button: 'right' });
-  await app.evaluate(async count => {
-    for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
-  }, framing.settleFrames);
-  await page.clock.pauseAt(new Date(Date.now() + 1000));
-  await showPointer(app);
+// The room is warm and dim. Keep the cool displays and red recording controls
+// in colour, and lift the shadows in the monochrome parts of both recordings.
+function displayGrade() {
+  const size = 33;
+  const lines = [`LUT_3D_SIZE ${size}`];
+  const ramp = value => Math.max(0, Math.min(1, value));
+  for (let i = 0; i < size ** 3; i++) {
+    const rgb = [0, 1, 2].map(axis => Math.floor(i / size ** axis) % size / (size - 1));
+    const [r, g, b] = rgb;
+    const luma = .2126 * r + .7152 * g + .0722 * b;
+    const screen = ramp((b - r) * 32) * ramp((luma - .16) * 10);
+    const record = ramp((r - g - .1) * 9) * ramp((b - g + .04) * 16);
+    const colour = Math.max(screen, record);
+    const grey = ramp(1.105 * luma ** .73 - .047);
+    lines.push(rgb.map(value => (colour * value + (1 - colour) * grey).toFixed(5)).join(' '));
+  }
+  return lines.join('\n') + '\n';
 }
 
-// One clock drives the editor, pointer, headings and output frames. Reuse stills during holds.
-function recorder(page, directory) {
-  let next = 0;
-  let pointer = framing.pointer;
-  const path = index => join(directory, `${index}.png`);
-  async function capture() {
-    await page.clock.fastForward(millis(next + 1) - millis(next));
-    await page.screenshot({ path: path(next++), animations: 'disabled' });
-  }
-  function hold(until) {
-    assert(next <= frame(until), 'Overlapping actions');
-    while (next < frame(until)) {
-      copyFileSync(path(next - 1), path(next));
-      next++;
-    }
-  }
-  async function cut(at, text) {
-    hold(at);
-    console.log(at, text);
-    await cutHeading(page, text);
-  }
-  async function move(target, until) {
-    const from = next;
-    const count = frame(until) - from;
-    for (let i = 0; i < count; i++) {
-      const t = i / count;
-      const ease = t * t * (3 - 2 * t);
-      await page.mouse.move(...pointer.map((v, axis) => v + (target[axis] - v) * ease));
-      await capture();
-    }
-    await page.mouse.move(...target);
-    pointer = target;
-  }
-  async function click(control, at) {
-    const { x, y, width, height } = await control.boundingBox();
-    await move([x + width / 2, y + height / 2], at);
-    await page.mouse.down();
-    await page.mouse.up();
-    await capture();
-  }
-  return { cut, click, move, capture, hold };
-}
-
-async function record(page, app, directory) {
-  const { cut, click, move, capture, hold } = recorder(page, directory);
-  const t = timing;
-  await cut(t.select, 'Select the Rotation track');
-  await click(app.locator('.lane-label').filter({ hasText: 'Rotation' }), t.rotate);
-  await cut(t.key, 'Add a keyframe at 0 seconds');
-  await click(app.locator('.timeline-actions').getByRole('button', { name: 'Add key' }), t.add);
-
-  await cut(t.scrub, `Drag the playhead to ${duration} seconds`);
-  const scrubber = app.getByLabel('Timeline playhead');
-  const { x, y, width, height } = await scrubber.boundingBox();
-  await move([x + 2, y + height / 2], t.drag);
-  await page.mouse.down();
-  await move([x + width - 1, y + height / 2], t.release);
-  await page.mouse.up();
-  await capture();
-  assert.equal(Number(await scrubber.inputValue()), duration);
-
-  await cut(t.edit, 'Set the Y rotation to 360°');
-  await click(app.getByLabel('rotation Y', { exact: true }), t.focus);
-  await page.keyboard.press('Control+a');
-  await capture();
-  for (const [i, digit] of [...'360'].entries()) {
-    hold(t.type + i * t.digit);
-    await page.keyboard.type(digit);
-    await capture();
-  }
-  hold(t.commit);
-  await page.keyboard.press('Enter');
-  await capture();
-  const tracks = await app.evaluate(async () => (await import('/src/core/store.ts')).studio.get().project.tracks);
-  // The editor assigns a fresh ID to each new keyframe.
-  const withoutIds = list => list.map(track => ({
-    ...track, keys: track.keys.map(({ id, ...key }) => key),
-  }));
-  assert.deepEqual(withoutIds(tracks), withoutIds(project.tracks));
-  hold(t.dismiss);
-  await page.keyboard.press('Escape');
-  await capture();
-
-  await cut(t.preview, 'Play the full rotation');
-  await click(app.getByRole('button', { name: 'Play timeline' }), t.play);
-  for (let i = 1; i <= frame(duration); i++) {
-    await capture();
-    const actual = Number(await scrubber.inputValue());
-    assert(Math.abs(actual - i / fps) <= 1 / fps + .001, 'Playback lost sync');
-  }
-  assert.equal(Number(await scrubber.inputValue()), duration);
-  hold(t.play + duration + t.hold);
-}
-
-function encode(directory) {
-  const run = args => execFileSync(ffmpeg, ['-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
-  run(['-framerate', String(fps), '-i', join(directory, '%d.png'), '-vf',
-    'scale=out_color_matrix=bt709,format=yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-    '-colorspace', 'bt709', '-c:v', 'libx264', '-crf', '17', '-movflags', '+faststart', `${output}/composition.mp4`]);
-  run(['-i', `${output}/composition.mp4`, '-vf', 'fps=15,scale=952:700:flags=lanczos',
-    '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '86', `${output}/preview.webp`]);
+function cutFilter({ source, frames }, index) {
+  const { width, height, margin, header, type } = layout;
+  const canvas = `${width + 2 * margin}:${height + header + margin}`;
+  return `[${index}:v]crop=${source.crop},framestep=${Math.round(source.rate / fps)},trim=end_frame=${frames},` +
+    `settb=1/${fps},setpts=N,hqdn3d=6:5:7:6,scale=${width}:${height}:flags=lanczos,` +
+    `format=rgb24,lut3d=display.cube,scale=out_color_matrix=bt709,format=yuv420p,` +
+    `pad=${canvas}:${margin}:${header}:${type.paper},setsar=1[video${index}];` +
+    `[video${index}][${index + cuts.length}:v]overlay=0:0[cut${index}]`;
 }
 
 const directory = mkdtempSync(join(tmpdir(), 'composition-demo-'));
-const server = await createServer({ server: { host: '127.0.0.1', port: 5195, strictPort: false, hmr: false } });
+function run(args) {
+  execFileSync(ffmpeg, ['-v', 'error', '-y', ...args], { cwd: directory, stdio: 'inherit' });
+}
 try {
-  await server.listen();
-  const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader'] });
-  try {
-    const { page, app } = await openLayout(browser, server.resolvedUrls.local[0], project);
-    await prepare(page, app);
-    await record(page, app, directory);
-  } finally {
-    await browser.close();
-  }
-  encode(directory);
+  await renderHeadings(cuts, directory);
+  writeFileSync(join(directory, 'display.cube'), displayGrade());
+  const inputs = cuts.flatMap(({ source, start }) => ['-ss', String(start / source.rate), '-i', source.path]);
+  const headers = cuts.flatMap((_, index) => ['-i', `${index}.png`]);
+  const sequence = cuts.map((_, index) => `[cut${index}]`).join('');
+  const filter = cuts.map(cutFilter).join(';') + `;${sequence}concat=n=${cuts.length}:v=1:a=0[out]`;
+  run([...inputs, ...headers, '-filter_complex', filter, '-map', '[out]', '-an', '-map_metadata', '-1',
+    '-r', String(fps), '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', 'composition.mp4']);
+  run(['-i', 'composition.mp4', '-vf', 'fps=15,scale=880:560:flags=lanczos',
+    '-loop', '0', '-c:v', 'libwebp_anim', '-quality', '80', 'preview.webp']);
+  for (const file of ['composition.mp4', 'preview.webp']) copyFileSync(join(directory, file), join('docs/demo', file));
 } finally {
-  await server.close();
   rmSync(directory, { recursive: true, force: true });
 }

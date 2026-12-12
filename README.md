@@ -1,10 +1,10 @@
 # Composition
 
-Stage and animate 3D scenes in your browser.
+Move your iPhone to control the camera in a 3D scene. Record the movement and edit it on the timeline.
 
-[![Animate a camera model with two rotation keyframes in Composition](docs/demo/preview.webp)](docs/demo/composition.mp4?raw=true)
+[![Moving an iPhone changes the camera angle on a panda in Composition](docs/demo/preview.webp)](docs/demo/composition.mp4?raw=true)
 
-[Watch the 18-second demo](docs/demo/composition.mp4?raw=true)
+[Watch the 12-second demo](docs/demo/composition.mp4?raw=true)
 
 ## Quickstart
 
@@ -17,8 +17,8 @@ npm ci
 npm run dev
 ```
 
-Open [127.0.0.1:5173](http://127.0.0.1:5173) in Chrome or Edge. You can edit and play scenes without API keys.
+Open [127.0.0.1:5173](http://127.0.0.1:5173) in Chrome or Edge. Select **New project**, then **Create project**.
 
-1. Select **New project**, then **Create project**.
-2. In the **Scene menu**, choose **Open scene** and load [docs/demo/turntable.scene.json](docs/demo/turntable.scene.json).
-3. Press **Space** to play the rotation. Select **Animate** to edit the keyframes.
+To record a camera move, follow the [iPhone setup guide](docs/phone-camera.md#setup) and start the app with `npm run dev:phone` instead of `npm run dev`. Pair the phone, select **Set starting pose**, then tap **Record**.
+
+To try the editor without a phone, use **Open scene** in the **Scene menu** to load [the turntable example](docs/demo/turntable.scene.json). Press **Space** to play.
