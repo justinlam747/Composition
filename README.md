@@ -2,9 +2,12 @@
 
 Move your iPhone to control the camera in a 3D scene. Record the movement and edit it on the timeline.
 
-[![Moving an iPhone changes the camera angle on a panda in Composition](docs/demo/preview.webp)](docs/demo/composition.mp4?raw=true)
+[![Moving an iPhone changes the camera angle on a panda in Composition][preview]][demo]
 
-[Watch the 12-second demo](docs/demo/composition.mp4?raw=true)
+[Watch the 12-second demo][demo]
+
+[preview]: https://raw.githubusercontent.com/justinlam747/Composition/main/docs/demo/preview.webp?v=c7f4c49
+[demo]: https://raw.githubusercontent.com/justinlam747/Composition/main/docs/demo/composition.mp4?v=b8da1ba
 
 ## Quickstart
 
