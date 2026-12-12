@@ -1,3 +1,4 @@
+import { addSampleAnimation } from './helpers/animation';
 import { expect, test } from '@playwright/test';
 
 test('Space toggles playback from editor controls without repeating or interrupting typing', async ({ page }) => {
@@ -32,6 +33,7 @@ test('Space toggles playback from editor controls without repeating or interrupt
   await expect(name).toHaveValue('Space ');
   await expect(page.getByRole('button', { name: 'Pause timeline', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Scene menu', exact: true }).click();
   await page.getByRole('button', { name: 'Output', exact: true }).click();
   await page.keyboard.press('Space');
   expect(await page.evaluate(async () => { const path = '/src/core/store.ts'; return (await import(path)).studio.get().playing; })).toBe(false);
@@ -40,9 +42,7 @@ test('Space toggles playback from editor controls without repeating or interrupt
 test('Space plays and pauses while animation blocks and keyframes have focus', async ({ page }) => {
   await page.goto('/#editor');
   await expect(page.getByRole('region', { name: 'Scene editor', exact: true })).toHaveAttribute('aria-busy', 'false');
-  await page.getByRole('button', { name: 'Animations', exact: true }).click();
-  await page.getByRole('button', { name: 'Add Drop to floor', exact: true }).click();
-  await page.getByRole('button', { name: 'Close animations panel', exact: true }).click();
+  await addSampleAnimation(page);
   const block = page.getByRole('button', { name: 'Drop to floor animation block', exact: true });
   await block.focus();
   await page.keyboard.press('Space');
@@ -62,9 +62,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await page.setViewportSize(viewport);
     await page.goto('/#editor');
     await expect(page.getByRole('region', { name: 'Scene editor', exact: true })).toHaveAttribute('aria-busy', 'false');
-    await page.getByRole('button', { name: 'Animations', exact: true }).click();
-    await page.getByRole('button', { name: 'Add Drop to floor', exact: true }).click();
-    await page.getByRole('button', { name: 'Close animations panel', exact: true }).click();
+    await addSampleAnimation(page);
     await page.locator('.camera-switch').getByRole('button', { name: 'Camera view', exact: true }).click();
     await page.getByRole('button', { name: 'Drop to floor animation block', exact: true }).dblclick();
     const project = await page.evaluate(async () => { const path = '/src/core/store.ts'; return (await import(path)).studio.get().project; });
@@ -74,9 +72,10 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     const initialScene = (await scene.boundingBox())!;
     const frame = page.getByLabel('Camera frame', { exact: true });
     const initialFrame = (await frame.boundingBox())!;
+    await expect(divider).toHaveAttribute('aria-valuenow', '280');
     const handle = (await divider.boundingBox())!;
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-    await page.mouse.down(); await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 60, { steps: 6 }); await page.mouse.up();
+    await page.mouse.down(); await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 + 100, { steps: 6 }); await page.mouse.up();
     await expect(divider).toHaveAttribute('aria-valuenow', '180');
     expect(await scene.boundingBox()).toEqual(initialScene);
     expect(await frame.boundingBox()).toEqual(initialFrame);
@@ -159,7 +158,7 @@ test('idle keys can be edited, retimed, undone, cleared, and restored', async ({
   await page.waitForTimeout(450);
   await page.reload();
   await page.getByRole('button', { name: 'Objects', exact: true }).click();
-  await page.getByRole('button', { name: /^Mannequin/ }).click();
+  await page.getByRole('button', { name: 'Edit transforms', exact: true }).click();
   await page.getByLabel('Selected joint', { exact: true }).selectOption('chest');
   await page.getByRole('button', { name: 'Animate', exact: true }).click();
   await expect(page.getByRole('button', { name: /Chest key at/ })).toHaveCount(5);
@@ -185,7 +184,7 @@ test('mobile layout fits and the timeline stays usable', async ({ page }) => {
   await page.screenshot({ path: 'test-results/composition-scene-mobile.png', fullPage: true });
   await expect(page.getByRole('button', { name: 'Pose', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Objects', exact: true }).click();
-  await page.getByRole('button', { name: /^Mannequin/ }).click();
+  await page.getByRole('button', { name: 'Edit transforms', exact: true }).click();
   await page.getByLabel('Selected joint', { exact: true }).selectOption('head');
   await expect(page.getByRole('spinbutton', { name: 'rotation X', exact: true })).toBeVisible();
   const pose = await page.getByRole('complementary', { name: 'Pose controls' }).boundingBox();
@@ -228,7 +227,7 @@ test('selected body parts render without shader errors', async ({ page }) => {
   await page.goto('/#editor');
   await expect(page.getByRole('region', { name: 'Scene editor', exact: true })).toHaveAttribute('aria-busy', 'false');
   await page.getByRole('button', { name: 'Objects', exact: true }).click();
-  await page.getByRole('button', { name: /^Mannequin/ }).click();
+  await page.getByRole('button', { name: 'Edit transforms', exact: true }).click();
   await page.getByLabel('Selected joint', { exact: true }).selectOption('head');
   await expect(page.getByLabel('Selected joint', { exact: true })).toHaveValue('head');
   await page.screenshot({ path: 'test-results/selected-head.png', fullPage: true });
@@ -279,11 +278,11 @@ test('prop-only scenes remain capturable and exportable', async ({ page }) => {
 test('humanoid animation is added to the selected humanoid', async ({ page }) => {
   await page.goto('/#editor');
   const objectId = await page.evaluate(async () => {
-    const storePath = '/src/core/store.ts', projectPath = '/src/core/project.ts', libraryPath = '/src/core/animationLibrary.ts';
+    const storePath = '/src/core/store.ts', projectPath = '/src/core/project.ts', fixturePath = '/src/core/spiderDemo.ts';
     const { studio } = await import(storePath); const { makeObject, makeProject } = await import(projectPath);
     const project = makeProject(), audience = { ...makeObject('humanoid'), id: 'selected-audience', name: 'Selected audience' };
     project.objects.push(audience); studio.openProject(project); studio.selectObject(audience.id);
-    studio.addAnimation((await import(libraryPath)).animationLibrary.get()[0]!);
+    studio.addAnimation((await import(fixturePath)).spiderAnimations[0]!);
     return studio.get().project.clips?.at(-1)?.objectId;
   });
   expect(objectId).toBe('selected-audience');

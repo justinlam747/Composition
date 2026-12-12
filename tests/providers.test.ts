@@ -1,3 +1,4 @@
+import { VIDEO_MODELS, videoModel } from '../src/core/videoModels';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -41,7 +42,7 @@ describe('live provider request contracts (transport mocked, no paid calls)', ()
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).contents[0].parts).toEqual([{ text: 'A sunlit room with oak furniture' }]);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig.responseModalities).toContain('IMAGE');
   });
-  it('uploads the MP4 and references, submits all inputs and downloads the completed result', async () => {
+  it.each(VIDEO_MODELS)('uploads the motion guide and references to $name and downloads its result', async selected => {
     const guide = await store.asset(Buffer.from('guide'), 'video/mp4', 'guide'), reference = await store.asset(referencePng, 'image/png', 'reference');
     mocks.upload.mockImplementation(async (blob: Blob) => {
       const bytes = Buffer.from(await blob.arrayBuffer());
@@ -50,11 +51,13 @@ describe('live provider request contracts (transport mocked, no paid calls)', ()
     });
     mocks.submit.mockResolvedValue({ request_id: 'fal-request' });
     const provider = liveProviders(store);
-    const job: StoredJob = { id: 'job', projectId: 'project', status: 'preparing', mode: 'live', guideAssetId: guide.id, referenceAssetIds: [reference.id], prompt: 'Warm daylight', duration: 5, resolution: '720p', model: provider.model, sourceSignature: 'test', fingerprint: 'test', createdAt: new Date().toISOString() };
+    const job: StoredJob = { id: 'job', projectId: 'project', status: 'preparing', mode: 'live', guideAssetId: guide.id, referenceAssetIds: [reference.id], prompt: 'Warm daylight', duration: 5, resolution: '480p', model: selected.model, sourceSignature: 'test', fingerprint: 'test', createdAt: new Date().toISOString() };
     expect(await provider.submit(job)).toBe('fal-request');
+    expect(mocks.submit.mock.calls[0][0]).toBe(selected.model);
     const input = mocks.submit.mock.calls[0][1].input;
-    expect(input).toMatchObject({ video_urls: ['https://fal.media/guide.mp4'], image_urls: ['https://fal.media/reference.png'], duration: '5', resolution: '720p', aspect_ratio: '16:9' });
-    expect(input.prompt).toContain('@Video1'); expect(input.prompt).toContain('@Image1'); expect(input.prompt).toContain('Warm daylight');
+    expect(input).toMatchObject({ video_urls: ['https://fal.media/guide.mp4'], image_urls: ['https://fal.media/reference.png'], duration: '5', resolution: '480p', generate_audio: false, aspect_ratio: '16:9' });
+    expect(input.prompt).toContain('@Video1'); expect(input.prompt).toContain('@Image1');
+    expect(input.prompt).toContain('Warm daylight');
     expect(mocks.upload.mock.calls.map(([blob]) => blob.type).sort()).toEqual(['image/png', 'video/mp4']);
     expect(mocks.config.mock.calls[0][0]).toMatchObject({ credentials: 'test-only-fal-key', retry: { maxRetries: 0 } });
     mocks.status.mockResolvedValue({ status: 'COMPLETED' }); mocks.result.mockResolvedValue({ data: { video: { url: 'https://fal.media/output.mp4' } } });
@@ -81,7 +84,7 @@ describe('live provider request contracts (transport mocked, no paid calls)', ()
     const support = await store.asset(Buffer.concat([referencePng, Buffer.from('support')]), 'image/png', 'reference');
     mocks.upload.mockResolvedValue('https://fal.media/input'); mocks.submit.mockResolvedValue({ request_id: 'baseline-video' });
     const provider = liveProviders(store);
-    await provider.submit({ id: 'job', projectId: 'project', status: 'preparing', mode: 'live', guideAssetId: guide.id, referenceAssetIds: [baseline.id, support.id], baselineAssetId: baseline.id, prompt: 'Natural motion', duration: 5, resolution: '720p', model: provider.model, sourceSignature: 'test', fingerprint: 'test', createdAt: new Date().toISOString() });
+    await provider.submit({ id: 'job', projectId: 'project', status: 'preparing', mode: 'live', guideAssetId: guide.id, referenceAssetIds: [baseline.id, support.id], baselineAssetId: baseline.id, prompt: 'Natural motion', duration: 5, resolution: '720p', model: videoModel().model, sourceSignature: 'test', fingerprint: 'test', createdAt: new Date().toISOString() });
     const input = mocks.submit.mock.calls[0][1].input;
     expect(input.prompt).toContain('@Image1 as the chosen visual baseline');
     expect(input.prompt).toContain('@Image2 as supporting object appearance references');
@@ -100,13 +103,13 @@ describe('live provider request contracts (transport mocked, no paid calls)', ()
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.contents[0].parts.slice(1).map((part: { inlineData: { data: string } }) => part.inlineData.data)).toEqual([referencePng.toString('base64'), lookBytes.toString('base64'), ...uploadedBytes.map(bytes => bytes.toString('base64'))]);
   });
-  it('labels the selected ending frame separately from supporting images in video requests', async () => {
+  it('sends the selected ending frame to the right endpoint in Seedance requests', async () => {
     const guide = await store.asset(Buffer.from('guide'), 'video/mp4', 'guide');
     const first = await store.asset(referencePng, 'image/png', 'reference');
     const last = await store.asset(Buffer.concat([referencePng, Buffer.from('last')]), 'image/png', 'reference');
     mocks.upload.mockResolvedValue('https://fal.media/input'); mocks.submit.mockResolvedValue({ request_id: 'paired-video' });
     const provider = liveProviders(store);
-    await provider.submit({ id: 'job', projectId: 'project', status: 'preparing', mode: 'live', guideAssetId: guide.id, referenceAssetIds: [first.id, last.id], baselineAssetId: first.id, lastBaselineAssetId: last.id, prompt: 'Natural motion', duration: 5, resolution: '720p', model: provider.model, sourceSignature: 'test', fingerprint: 'test', createdAt: new Date().toISOString() });
+    await provider.submit({ id: 'job', projectId: 'project', status: 'preparing', mode: 'live', guideAssetId: guide.id, referenceAssetIds: [first.id, last.id], baselineAssetId: first.id, lastBaselineAssetId: last.id, prompt: 'Natural motion', duration: 5, resolution: '720p', model: videoModel().model, sourceSignature: 'test', fingerprint: 'test', createdAt: new Date().toISOString() });
     const input = mocks.submit.mock.calls[0][1].input;
     expect(input.prompt).toContain('@Image2 as the last-frame appearance');
     expect(input.prompt).not.toContain('supporting object');

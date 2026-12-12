@@ -5,6 +5,7 @@ import { HUMANOID_DIMENSIONS, toQuaternion } from '../core/project';
 import { createMannequin, type Mannequin } from './mannequin';
 import { SHOT_ASPECT, SHOT_FOV } from './shotCamera';
 import { createWebLine } from './webLine';
+import { createSkyboxController } from './skybox';
 
 function createPreviewRenderer() {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -23,18 +24,22 @@ function createPreviewRenderer() {
   const rim = new THREE.DirectionalLight('#b0c7ba', 2); rim.position.set(-3, 3, -3); scene.add(rim);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ color: '#e6e4df', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -.015; ground.receiveShadow = true; scene.add(ground);
+  const skybox = createSkyboxController(scene, ground);
   let props: ReturnType<typeof createProp>[] = [];
   const mannequins = new Map<string, Mannequin>();
 
   return {
     async capture(preview: ProjectPreview) {
+      await skybox.ready(preview.skybox);
       props.forEach(prop => prop.dispose()); props = [];
       content.clear();
       const humanoidIds = new Set(preview.objects.filter(object => object.kind === 'humanoid').map(object => object.id));
       for (const [id, mannequin] of mannequins) if (!humanoidIds.has(id)) { mannequin.dispose(); mannequins.delete(id); }
-      await Promise.all([...humanoidIds].map(async id => {
-        if (mannequins.has(id)) return;
-        const mannequin = await createMannequin(); mannequin.markers.forEach(marker => { marker.visible = false; }); mannequins.set(id, mannequin);
+      await Promise.all(preview.objects.filter(object => object.kind === 'humanoid').map(async object => {
+        let mannequin = mannequins.get(object.id);
+        if (mannequin && mannequin.assetId !== object.modelAssetId) { mannequin.dispose(); mannequins.delete(object.id); mannequin = undefined; }
+        if (!mannequin) { mannequin = await createMannequin(object.modelAssetId); mannequin.markers.forEach(marker => { marker.visible = false; }); mannequins.set(object.id, mannequin); }
+        await mannequin.appearance.ready(object.appearance);
       }));
       for (const object of preview.objects) {
         const prop = object.kind === 'box' ? createProp(object) : undefined;
@@ -42,8 +47,8 @@ function createPreviewRenderer() {
         const root = prop ? prop.root : mannequin!.root;
         if (object.kind === 'box') {
           props.push(prop!);
+          await prop!.ready;
         } else {
-          mannequin!.setHeroAppearance(object.appearance === 'spider');
           for (const [id, rotation] of Object.entries(preview.poses[object.id] ?? {})) mannequin!.setJointPose(id, rotation);
         }
         root.position.fromArray(object.position); root.quaternion.copy(toQuaternion(object.rotation)); root.scale.fromArray(object.scale);
@@ -71,8 +76,9 @@ function createPreviewRenderer() {
       return renderer.domElement.toDataURL('image/jpeg', .85);
     },
     dispose() {
+      skybox.dispose(); renderer.dispose(); renderer.forceContextLoss();
       mannequins.forEach(mannequin => mannequin.dispose()); webLine.dispose(); props.forEach(prop => prop.dispose()); ground.geometry.dispose(); ground.material.dispose();
-      light.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      light.shadow.map?.dispose();
     },
   };
 }

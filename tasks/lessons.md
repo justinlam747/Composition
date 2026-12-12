@@ -1,5 +1,11 @@
 # Implementation lessons
 
+## Reference-driven Director tasks - 2026-10-02
+
+- Send labeled reference images to Gemini separately from the editor screenshot. Verify that the selected asset ID reaches mesh generation directly. See `server/providers.ts`, `server/directorReferences.ts` and `tests/director-references.test.ts`.
+- Capture reference selection at the original user turn, before asynchronous voice tool calls or WebSocket acknowledgements. Correlate typed voice requests with a client request ID, retain the actual utterance rather than a model rewrite, and test replacing attachments before the delayed tool arrives. See `src/core/directorSession.ts` and `tests/director-reference-session.test.ts`.
+- Retained attachments give Director context. Leave text-only props unbound unless the request selects an image, and ask which image to use when several could apply. See `server/directorReferences.ts` and `tests/director-references.test.ts`.
+
 ## Composition workflow and video generation - 2026-09-19
 
 - Persist the application job ID and instructions locally and in the saved project before submitting a paid video request. Stop when either save fails. A lost response is ambiguous: poll or explicitly retry the same ID and input; never allocate a replacement automatically. The server must persist intent before provider submission and reject reuse with different input. See `src/components/OutputPage.tsx` and `server/jobs.ts`.
@@ -21,7 +27,7 @@ No existing `CLAUDE.md` was found in the workspace or its ancestors, so no agent
 
 ## Phone camera capture - 2026-09-19
 
-- Keep incoming phone poses transient while framing and recording. Resample the completed take into one validated camera clip and commit it as a single undoable edit; reject the commit if the project changed during capture. This preserves existing scene motion and prevents tracking packets from flooding history or autosave. See `src/scene/phoneCamera.ts`, `src/core/phoneMotion.ts`, and `studio.recordCameraTake` in `src/core/store.ts`.
+- Keep incoming phone poses transient while framing and recording. Resample the completed take into one validated camera clip and commit it as a single undoable edit; reject the commit if the project changed during capture. This preserves existing scene motion and prevents tracking packets from flooding history or autosave. See `src/scene/phoneCamera.ts`, `src/core/phoneMotion.ts`, and `studio.recordPhoneTake` in `src/core/store.ts`.
 - Require increasing frame sequence numbers and monotonic capture timestamps, and treat tracking loss or a material packet gap as a take boundary. Save the usable portion, clear the alignment, and require a new starting pose rather than joining motion across a tracking reset. Test stale packets, gaps, and limited tracking separately. See `src/core/phoneProtocol.ts`, `src/scene/phoneCamera.ts`, and the phone motion and browser tests.
 - When leaving the page can create a final project edit, flush persistence after that edit. An earlier pagehide autosave listener may have already saved the pre-recording project, and its debounce cannot be trusted to run afterward. Verify the stored project immediately after pagehide and again after reload. See `stopTake` in `src/scene/phoneCamera.ts` and `tests/browser/phone-camera.spec.ts`.
 - Use synthetic poses over the real WebSocket/SSE transport to verify pairing, returned previews, recording, undo, and restoration on Windows, while keeping native acceptance separate. Passing those tests does not validate Xcode compilation, ARKit tracking accuracy, device orientation, or physical movement; document the remaining Mac/iPhone checks explicitly. See `tests/phone-relay.test.ts`, `tests/browser/phone-camera.spec.ts`, and `docs/phone-camera.md`.
@@ -43,7 +49,8 @@ No `CLAUDE.md` was found in the workspace or its ancestors during this review, s
 
 - When export depends on the editor's transient camera and renderer, preserve that instance and its dimensions across output navigation. Make the retained editor inert and hidden, and guard its global shortcuts and interactive render work with an explicit active state. CSS hiding alone does not stop window listeners from editing the scene. See `src/App.tsx`, `src/Editor.tsx`, `src/scene/Viewport.tsx`, and `tests/browser/output.spec.ts`.
 - Reuse the same prerequisite predicate for both step navigation and Continue buttons. Otherwise a clickable step heading can bypass validation such as the reference-image limit. Verify every forward entry point when a prerequisite is invalid. See `canReviewGeneration` in `src/components/OutputPage.tsx` and `tests/browser/output.spec.ts`.
-- Show completed or pending output details from the saved job and guide metadata. The current editable project's duration and references can change after submission, so using them to describe an earlier result misrepresents what was generated. Keep the earlier result available and explicitly identify its stale source. See `src/components/OutputPage.tsx`.
+- Show completed or pending output details from the saved job and guide metadata. The current editable project's duration and references can change after submission, so using them to describe an earlier result misrepresents what was generated. While regeneration preserves the previous video, display job metadata only when that job's output ID matches the preview; otherwise use a neutral saved-video label. Keep the earlier result available and explicitly identify its stale source. See `src/components/OutputPage.tsx` and `tests/browser/output.spec.ts`.
+- Verify compact Output layouts with uploaded references and a generated frame pair populated at the shortest supported desktop viewport. Assert document dimensions against the requested viewport and inspect the screenshot; an empty-state fit can hide overflow caused by real content. See `tests/browser/output.spec.ts`.
 
 ## Scene priority and timeline overlay - 2026-09-19
 
@@ -114,3 +121,94 @@ No `CLAUDE.md` was found in the workspace or its ancestors during this review, s
 ## Selectable video providers - 2026-09-20
 
 - Provider selection must change prompt refinement as well as submission. Veo receives direction and images but no motion guide, so refined prompts must describe movement explicitly. Keep first/last-frame inputs distinct from appearance references when validating capabilities: reference-image mode requires 8 seconds, while 720p frame interpolation supports 4, 6, or 8. See `server/promptRefinement.ts`, `server/veo.ts`, and `src/core/videoModels.ts`.
+
+## Independent Director microphone controls - 2026-09-20
+
+- Keep explicit microphone mute separate from session lifetime and temporary input locks during planning or playback. Derive track enablement from both mute and lock state so finishing speech cannot undo the user's mute, and flush input without closing the connection or cancelling output. Preserve the assistant response's turn identity when new input arrives; microphone activity must not discard planning work, while approval still requires its own utterance checks. Verify an in-flight request, playback, mute/unmute, and final track release together. See `src/core/directorVoice.ts`, `src/core/directorSession.ts`, `server/directorLive.ts`, and `tests/browser/director.spec.ts`.
+
+## Panoramic skybox imports - 2026-09-20
+
+- Decoder success does not establish complete uploaded pixel data. Three.js HDRLoader accepts truncated HDR streams; validate raw or RLE scanline completeness and dimensions before decoding, and test truncated payloads through the actual upload endpoint. See `src/core/skybox.ts`, `server/skybox.ts`, and `tests/skybox.test.ts`.
+- Recheck capture prerequisites after the final asynchronous load, including project identity and resource readiness. A scene can change while humanoids load after the skybox becomes ready; reject that capture rather than rendering mismatched resources. See `src/scene/Viewport.tsx`.
+- Share the source panorama across scene consumers and let each Three.js renderer filter its own environment. Abort superseded downloads, dispose textures that finish decoding after replacement, and block captures when the requested environment is unavailable. See `src/scene/skybox.ts` and `tests/skybox-scene.test.ts`.
+
+## Director YOLO and quiet replies - 2026-09-20
+
+- A quiet assistant needs one reply owner per user turn across local acknowledgements and provider responses. Suppress background completion messages and mark locally spoken tool results silent at the live bridge; prompt instructions alone do not prevent duplicate replies or idle tool calls. Keep execution progress visible in application state and verify that deferred application adds no extra chat message. See `src/core/directorSession.ts`, `server/directorLive.ts`, and the Director browser and live tests.
+
+## Generated model assets - 2026-09-22
+
+- Extending a shared persistence schema can unintentionally expand agent capabilities. Preserve model references through saved objects and project previews, while explicitly excluding unsupported asset creation from agent-facing schemas. Verify both boundaries. See `src/core/proposals.ts`, `src/core/director.ts`, and `server/app.ts`.
+
+## Native voice playback and automatic motion guides - 2026-09-22
+
+- Streaming audio, transcription, and playback completion have separate timelines. A reply can finish arriving before its input transcript; buffer it with bounded size and lifetime, seal it at turn completion, and release it only for the matching user turn. Keep microphone input locked until scheduled audio drains, including across reconnects that omit turn completion. Verify audio-only replies, delayed transcripts, duplicate idle output, and the playback tail. See `server/directorLive.ts`, `src/core/directorVoice.ts`, and their tests.
+- Automatic guide reuse must compare every input that affects rendered frames. Camera-less scenes also depend on transient Orbit framing, so persist a separate view signature; project scene data alone cannot establish freshness. Conversely, compare scene signatures rather than project object identity while assets load, so unrelated output metadata updates do not abort a valid capture. Verify both changed framing and concurrent metadata updates. See `src/components/OutputPage.tsx`, `src/scene/Viewport.tsx`, and `tests/browser/output.spec.ts`.
+
+## Humanoid appearance and texture coordinates - 2026-09-22
+
+- An existing `TEXCOORD_0` attribute does not establish that a mesh can display painted textures. The original humanoid body mapped every vertex to the same coordinate. Inspect coordinate variation and render a patterned texture before promising texture support; provide a painting template generated from the final atlas. See `scripts/unwrap-humanoid.py`, `public/models/humanoid-body-uv.svg`, and the humanoid appearance tests.
+- UV unwrapping can duplicate vertices at seams without changing the surface. Apply the atlas vertex mapping to every original vertex attribute, including normals, joint indices and weights, while retaining bones and bind matrices. Verify the indexed triangle attributes against the original asset, rather than comparing raw vertex counts, and commit the mesh and its matching UV template together. See `scripts/unwrap-humanoid.py` and `public/models/SOURCE.md`.
+- Reuse owned Three.js color attributes across appearance edits. Disable vertex colors on the material when leaving a colored preset, but keep the attribute attached so later edits can reuse it and geometry disposal can release its GPU buffer. Replacing or deleting the attribute on every color change can lose that cleanup path. See `src/scene/humanoidAppearance.ts` and `tests/humanoid-appearance.test.ts`.
+
+## Tripo character generation and model replacement - 2026-09-25
+
+- An object and asset ID pair does not identify an asynchronous load after an A-to-B-to-A replacement. Guard publication, errors and cleanup with the current load promise too. Detach gizmos before disposing a selected model, and invalidate selection caches when its replacement arrives, even though the selected object ID is unchanged. Exercise replacement with an active selection. See `src/scene/Viewport.tsx` and `tests/browser/character-generation.spec.ts`.
+- Normalize an imported humanoid's whole-body orientation before aligning individual limb directions and recording joint rest frames. Matching bone names and arm directions alone can leave the torso facing sideways. Compare shoulder and limb directions for rigs with different initial headings, while preserving skin bind matrices. See `src/scene/mannequin.ts` and `tests/character-rig.test.ts`.
+- Multi-stage paid generation needs recovery at each provider task, including the final download. Resume known task IDs after polling or download failures without repeating completed paid stages; distinguish these failures from an ambiguous submission whose task ID was never saved. Test simultaneous resume requests as well as restart recovery. See `server/characterJobs.ts` and `tests/character-jobs.test.ts`.
+
+## Animation library retirement - 2026-09-25
+
+- Retiring a shared cache requires removing every writer as well as its UI. Clear only the retired storage key on startup, preserve scene-owned animation copies, and pass generated assets directly to their consumers so generation cannot recreate the cache. Verify an existing cached key is removed across reload, unrelated storage and saved scenes survive, and newly generated motion can still be applied or dragged without restoring the key. See `src/main.tsx`, `src/components/AIPanel.tsx`, `src/core/directorSession.ts`, and the animation browser tests.
+
+## Video model contracts and cost estimates - 2026-09-25
+
+- Check a provider's endpoint schema before adapting example requests, especially nested inputs. LTX conditioning uses `start_frame_num`; preserving a motion guide's timing requires both `resample_fps: true` and `target_fps: 24`. Assert the full request contract, including first/last frame placement and disabled paid options, in transport-mocked tests. See `server/videoInput.ts` and `tests/providers.test.ts`.
+- Estimate every billed input as well as output, then save the estimate and pricing date with the paid job before submission. Motion-guide duration contributes to Seedance charges. Show that saved estimate after reload or scene edits; legacy jobs and output-only records without a snapshot must show "Not recorded" instead of a new quote based on the current scene. See `src/core/videoModels.ts`, `server/jobs.ts`, `src/components/OutputPage.tsx`, and the API and output browser tests.
+
+## Tripo and Meshy provider migration - 2026-09-25
+
+- Verify retry behavior at the SDK operation that submits a paid request. The installed fal client's `queue.submit` overrides the client's zero-retry setting; use one HTTP POST and assert one transport call for both HTTP and network failures. Preserve ambiguous submissions for manual recovery rather than automatically spending again. See `server/characterProvider.ts` and `tests/character-jobs.test.ts`.
+- Normalize a generated mesh's forward axis before sending it to an automatic rigger. Tripo exports +X-forward while Meshy expects +Z-forward; correcting orientation only in the editor cannot repair the resulting bad skeleton. Preserve the mesh under a rotated root, persist the prepared URL, and resume preparation failures without regenerating the paid mesh. See `server/characterModels.ts`, `server/characterJobs.ts`, and `tests/character-jobs.test.ts`.
+- Adapt known provider quirks at the import boundary while retaining strict humanoid validation. Meshy can include a default clip with animation disabled and names its spine chain in reverse order; remove the clip and normalize names without reparenting bones or changing bind transforms and binary data. Verify the normalized asset across posing, thumbnails, Director capture, guide export and reload, since parsing alone does not establish usable motion. See `server/characterModels.ts`, `tests/character-jobs.test.ts`, and `docs/tripo-characters.md`.
+
+## Video regeneration after reload - 2026-09-25
+
+- A persisted request ID records history, not necessarily active work. Resolve busy state from authoritative request status, and keep status tracking alive independently of the visible workflow step. Test regeneration after reload with both completed and pending image requests so completed history does not block edits and active work cannot be bypassed. See `src/components/OutputImages.tsx`, `src/components/OutputPage.tsx`, and `tests/browser/output.spec.ts`.
+
+## Compact Objects sidebar - 2026-09-25
+
+- Give form drafts and expensive previews separate lifetimes when switching sidebar tools. Mount each generation form on first use and retain it hidden afterward, while only the active form portals its preview into the shared preview slot. Test that switching tools preserves drafts and leaves at most one preview canvas. See `src/components/ObjectsPanel.tsx`, the generation panels, and `tests/browser/objects-panel.spec.ts`.
+- Project validation deep-clones object data, so an unchanged appearance object can still acquire a new identity after a name or size edit. Key preview renderer setup by the model's semantic source values and update dimensions separately. Verify that the same canvas survives name and size edits, while an appearance change replaces it. See `src/components/ObjectModelPreview.tsx` and `tests/browser/objects-panel.spec.ts`.
+- Humanoid dimensions and prop dimensions have different rendering semantics: humanoids scale relative to `HUMANOID_DIMENSIONS`, while props use exact bounding-box dimensions. A shared preview must preserve that distinction before normalizing height for framing, or imported characters become distorted. See `src/components/ObjectModelPreview.tsx`.
+
+## Timeline layout - 2026-09-25
+
+- Adapt timeline controls to their container width: a desktop viewport can still leave a narrow timeline beside an open sidebar. Verify that combination alongside desktop and mobile layouts. See `src/styles.css` and `tests/browser/timeline-theme.spec.ts`.
+- Share the display predicate between timeline rendering and automatic panel expansion. Direct manual and camera key views need the same space as clip drilldown, while later manual resizing must remain available. See `src/components/Timeline.tsx` and `src/components/TimelinePanel.tsx`.
+
+## Director generation and imported rigs - 2026-09-25
+
+- Cancelling an orchestrator does not stop an independently running child job from submitting its next paid stage. Persist the parent execution ID with the child and check cancellation before each new submission, including after asynchronous preparation. Preserve completed stages for an explicit resume. Verify cancellation during Tripo generation prevents the later Meshy request. See `server/characterJobs.ts`, `server/directorAssets.ts`, and `tests/director-generation.test.ts`.
+- Bind asynchronous motion to the requested object's actual rig and capture its destination clip and start time before submitting. Apply against that captured target even if selection changes, rebase root motion to the target's scene transform, and reject reuse when the rig changes. Verify a non-primary imported character and a selection change during generation. See `server/motionJobs.ts`, `server/director.ts`, `src/components/AIPanel.tsx`, `tests/motion-targets.test.ts`, and `tests/browser/animation-generation.spec.ts`.
+- Server-side skeleton loading must bypass material and texture decoding rather than assume a GLTF loader is independent of browser image APIs. Retargeting needs bones and geometry, so supply inert materials at the loader boundary and dispose temporary models. Test an imported rig containing an embedded texture to exercise that path. See `loadMotionRig` in `server/motionJobs.ts` and `tests/motion-targets.test.ts`.
+
+## Director target selection - 2026-09-25
+
+- Preserve a valid explicit target across request interpretation, including props and cameras when the text mentions a human. Apply humanoid fallback only where the action requires a rig, and bind missing or name-shaped motion targets to actual object IDs before approval. Test camera framing, prop renaming, hidden characters, and characters created earlier in the same plan. See `src/core/directorTargets.ts` and `tests/director-targets.test.ts`.
+- Separate the latest unresolved request from a previous completed execution. A clarification response must clear obsolete completed proposal/execution state so target selection and replanning remain available; keeping the old applied state can hide those controls. Exercise two consecutive requests, with the second requiring a different target. See `src/core/directorSession.ts` and `tests/browser/director-targets.spec.ts`.
+
+## Gemini Director schema compatibility - 2026-09-25
+
+- A successful plain-text model probe does not validate the application's structured-output request. Isolate schema changes against the same full request: Director's nested numeric `prefixItems` tuples produced HTTP 400, while fixed-length numeric arrays succeeded. Adapt those vectors at the provider boundary and retain strict local tuple, coordinate and floor-placement validation. Assert both the transmitted schema and rejected invalid commands; distinguish malformed-request errors from access, quota and availability failures. See `server/directorSchema.ts`, `server/providers.ts`, and `tests/director-provider.test.ts`.
+
+## Saved sets and Director previews - 2026-09-30
+
+- A refreshed Director execution can report `ready` with only some generated assets. Check every generation action's required output before offering preview. See `directorAssetsReady` in `src/core/director.ts` and `tests/director-references.test.ts`.
+- Bake the first-frame joint pose and object and camera transforms into a reusable set before assigning fresh IDs and clearing tracks. Verify that independently created shots retain the pose at later times. See `src/core/sets.ts` and `tests/skybox.test.ts`.
+
+## ARKit character POV - 2026-10-10
+
+- Keep phone pose transport independent of its character or camera binding. Character gaze needs the full orientation and the rig's ancestor rotations, while floor movement needs a gravity-aligned yaw mapping; account for camera -Z versus humanoid +Z. Preserve that original movement yaw when rebasing pause or sensitivity, so looking around does not change walking axes. See `src/core/phonePov.ts`, `src/scene/phoneCamera.ts`, and `tests/phone-pov.test.ts`.
+- Preserving raw animation around an inserted take requires sampled holds and interpolation even in spans containing no keys. Stop conversion at the earliest existing clip so shadowed raw keys do not revive or overlap it. Verify sparse keys, one-frame spans, and existing clips through saved-project replay. See `src/core/clips.ts` and `tests/clips.test.ts`.
+- Synthetic pose tests establish transport, calibration and replay behavior, not native build success or physical tracking quality. Keep iPhone acceptance explicit for drift, backward and sideways movement while looking elsewhere, pause/recenter, interruptions and preview latency. See `docs/phone-camera.md` and `tests/browser/phone-pov.spec.ts`.

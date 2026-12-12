@@ -1,4 +1,12 @@
+import { staticSet, type SavedSet } from '../src/core/sets';
+import { saveHumanoidTexture } from './humanoidTexture';
+import { skinSettings } from '../src/core/humanoidAppearance';
+import { ObjectJobs } from './objectJobs';
+import { CharacterJobs } from './characterJobs';
+import { characterJobInputSchema } from '../src/core/characterGeneration';
+import { objectJobInputSchema } from '../src/core/objectGeneration';
 import express from 'express';
+import { saveSkybox } from './skybox';
 import path from 'node:path';
 import { z } from 'zod';
 import { parseProject, uid, validId } from '../src/core/project';
@@ -14,14 +22,16 @@ import type { ImageJob, SavedObject } from '../src/core/api';
 import type { PhoneRelay } from './phoneRelay';
 import { promptTargetSchema } from '../src/core/outputPrompts';
 import { Director } from './director';
-import { elevenLabsSpeechConfigured, synthesizeDirectorSpeech } from './elevenLabs';
+import { DirectorAssets } from './directorAssets';
 
 export async function createApp(options: { dataDir?: string; providers?: (store: FileStore) => Providers; phone?: PhoneRelay } = {}) {
   const store = new FileStore(path.resolve(options.dataDir ?? process.env.DATA_DIR ?? 'data/studio')); await store.init();
   const providers = options.providers?.(store) ?? liveProviders(store), jobs = new Jobs(store, providers); await jobs.recover();
+  const objectJobs = new ObjectJobs(store, providers); await objectJobs.recover();
+  const characterJobs = new CharacterJobs(store, providers.characters); await characterJobs.recover();
   const imageJobs = new ImageJobs(store, providers); await imageJobs.recover();
   const motionJobs = new MotionJobs(store, providers); await motionJobs.recover();
-  const director = new Director(store, providers, motionJobs); await director.recover();
+  const director = new Director(store, providers, motionJobs, new DirectorAssets(store, objectJobs, characterJobs)); await director.recover();
   const app = express(); app.disable('x-powered-by');
   app.use('/api', (req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store');
@@ -31,20 +41,21 @@ export async function createApp(options: { dataDir?: string; providers?: (store:
     next();
   });
   app.get('/api/capabilities', (_req, res) => {
-    const elevenLabsTts = elevenLabsSpeechConfigured();
-    res.json({ ...providers.configured, director: providers.configured.gemini, elevenLabsTts, directorVoice: Boolean(process.env.GEMINI_API_KEY) && elevenLabsTts, videoExport: videoExportAvailable });
+    res.json({ ...providers.configured, director: providers.configured.gemini, directorVoice: Boolean(process.env.GEMINI_API_KEY), videoExport: videoExportAvailable });
   });
   app.get('/api/phone', (_req, res) => res.json({ enabled: !!options.phone }));
   options.phone?.routes(app);
-  app.post('/api/assets', express.raw({ type: ['image/*', 'video/*'], limit: '50mb' }), async (req, res) => {
+  app.post('/api/assets', express.raw({ type: ['image/*', 'video/*', 'application/octet-stream'], limit: '50mb' }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new AppError(400, 'EMPTY_ASSET', 'Upload an image or guide video.');
+    if (req.query.role === 'texture') return res.status(201).json(await saveHumanoidTexture(store, req.body));
+    if (req.query.role === 'skybox') return res.status(201).json(await saveSkybox(store, req.body));
     if (req.query.role === 'guide') return res.status(201).json(await saveGuide(store, req.body, Number(req.query.duration)));
     if (req.query.role !== 'reference' || req.body.length > 30_000_000) throw new AppError(400, 'INVALID_ASSET', 'Reference images must be under 30 MB.');
     res.status(201).json(await store.asset(req.body, imageMime(req.body), 'reference'));
   });
   app.get('/api/assets/:id/file', async (req, res) => {
     const asset = await store.requireAsset(req.params.id);
-    const extension = asset.mimeType.split('/')[1].replace('jpeg', 'jpg');
+    const extension = asset.role === 'model' || asset.role === 'character' ? 'glb' : asset.mimeType.split('/')[1].replace('jpeg', 'jpg');
     res.setHeader('Content-Type', asset.mimeType); res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
     res.setHeader('Content-Disposition', `${req.query.download === '1' ? 'attachment' : 'inline'}; filename="${asset.role}-${asset.id.slice(0, 10)}.${extension}"`);
     res.sendFile(store.file('assets', asset.id, 'bin'));
@@ -53,11 +64,6 @@ export async function createApp(options: { dataDir?: string; providers?: (store:
   app.get('/api/assets/:id/first-frame', async (req, res) => res.json(await firstFrame(store, req.params.id)));
   app.get('/api/assets/:id/last-frame', async (req, res) => res.json(await lastFrame(store, req.params.id)));
   app.use(express.json({ limit: '8mb' }));
-  app.post('/api/director/speech', async (req, res) => {
-    const text = z.object({ text: z.string().trim().min(1).max(3000) }).strict().parse(req.body).text;
-    const audio = await synthesizeDirectorSpeech(text);
-    res.setHeader('Content-Type', 'audio/mpeg'); res.setHeader('Content-Length', audio.length); res.send(audio);
-  });
   app.post('/api/output-prompts', async (req, res) => {
     const input = z.object({ project: z.unknown(), target: promptTargetSchema, prompt: z.string().trim().min(1).max(4000), previous: z.string().max(4000).optional() }).strict().parse(req.body);
     res.json(await providers.refinePrompt(parseProject(JSON.stringify(input.project)), input.target, input.prompt, input.previous));
@@ -81,9 +87,24 @@ export async function createApp(options: { dataDir?: string; providers?: (store:
     if (project.id !== req.params.id) throw new AppError(400, 'PROJECT_ID', 'Project ID does not match the saved scene.');
     await store.references(project); await store.put('projects', project.id, { project, updatedAt: new Date().toISOString() }); res.json(project);
   });
+  app.get('/api/sets', async (_req, res) => res.json(await store.list<SavedSet>('sets')));
+  app.post('/api/sets', async (req, res) => {
+    const input = z.object({ name: z.string().trim().min(1).max(120), project: z.unknown() }).strict().parse(req.body);
+    const project = staticSet(parseProject(JSON.stringify(input.project)), input.name); await store.references(project);
+    const set: SavedSet = { id: uid(), name: input.name, createdAt: new Date().toISOString(), project };
+    await store.put('sets', set.id, set); res.status(201).json(set);
+  });
+  app.post('/api/sets/:id/shots', async (req, res) => {
+    const set = await store.get<SavedSet>('sets', req.params.id);
+    const project = staticSet(set.project, `${set.name.slice(0, 110)} shot`); await store.references(project);
+    await store.put('projects', project.id, { project, updatedAt: new Date().toISOString() }); res.status(201).json(project);
+  });
   app.get('/api/objects', async (_req, res) => res.json(await store.list<SavedObject>('objects')));
   app.post('/api/objects', async (req, res) => {
     const object = objectSpecSchema.parse(req.body); await Promise.all(object.referenceAssetIds.map(id => store.requireAsset(id, 'reference')));
+    if (object.modelAssetId) await store.requireAsset(object.modelAssetId, object.kind === 'humanoid' ? 'character' : 'model');
+    const texture = skinSettings(object.appearance).textureAssetId;
+    if (texture) await store.requireAsset(texture, 'texture');
     const record: SavedObject = { id: uid(), object, createdAt: new Date().toISOString() }; await store.put('objects', record.id, record); res.status(201).json(record);
   });
   app.post('/api/proposals', async (req, res) => {
@@ -91,6 +112,7 @@ export async function createApp(options: { dataDir?: string; providers?: (store:
     const project = parseProject(JSON.stringify(input.project));
     const proposal = await providers.propose(project, input.kind, input.prompt, input.objectId);
     applyProposal(project, proposal);
+    if (proposal.content.kind === 'object' && proposal.content.object.modelAssetId) throw new AppError(400, 'MODEL_GENERATION_UNSUPPORTED', 'Generate model objects from the Objects panel.');
     if (proposal.content.kind === 'object') await Promise.all(proposal.content.object.referenceAssetIds.map(id => store.requireAsset(id, 'reference')));
     await store.put('proposals', proposal.id, proposal); res.status(201).json(proposal);
   });
@@ -99,13 +121,20 @@ export async function createApp(options: { dataDir?: string; providers?: (store:
     res.status(202).json(await jobs.create(input.id, parseProject(JSON.stringify(input.project)), input.prompt));
   });
   app.get('/api/jobs/:id', async (req, res) => res.json(await jobs.refresh(req.params.id)));
+  app.post('/api/object-jobs', async (req, res) => res.status(202).json(await objectJobs.create(objectJobInputSchema.parse(req.body))));
+  app.post('/api/character-jobs', async (req, res) => res.status(202).json(await characterJobs.create(characterJobInputSchema.parse(req.body))));
+  app.get('/api/character-jobs', async (req, res) => res.json(await characterJobs.list(z.string().refine(validId).parse(req.query.projectId))));
+  app.get('/api/character-jobs/:id', async (req, res) => res.json(await characterJobs.get(req.params.id)));
+  app.post('/api/character-jobs/:id/resume', async (req, res) => res.status(202).json(await characterJobs.resume(req.params.id)));
+  app.get('/api/object-jobs', async (req, res) => res.json(await objectJobs.list(z.string().refine(validId).parse(req.query.projectId))));
+  app.get('/api/object-jobs/:id', async (req, res) => res.json(await objectJobs.get(req.params.id)));
   app.post('/api/image-jobs', async (req, res) => {
     const { projectId, ...input } = z.object({ id: z.string().refine(validId), projectId: z.string().refine(validId), prompt: z.string().trim().min(1).max(4000), guideAssetId: z.string().refine(validId).optional(), count: z.number().int().positive().optional(), paired: z.boolean().optional(), referenceAssetIds: z.array(z.string().refine(validId)).optional() }).strict().parse(req.body);
     res.status(202).json(await imageJobs.create(projectId, input));
   });
   app.get('/api/image-jobs/:id', async (req, res) => res.json(await store.get<ImageJob>('image-jobs', req.params.id)));
   app.post('/api/motion-jobs', async (req, res) => {
-    const input = z.object({ id: z.string().refine(validId), prompt: z.string().trim().min(1).max(4000), duration: z.number().finite().min(.5).max(10), project: z.unknown() }).strict().parse(req.body);
+    const input = z.object({ id: z.string().refine(validId), prompt: z.string().trim().min(1).max(4000), duration: z.number().finite().min(.5).max(10), objectId: z.string().refine(validId).optional(), project: z.unknown() }).strict().parse(req.body);
     res.status(202).json(await motionJobs.create(parseProject(JSON.stringify(input.project)), input));
   });
   app.get('/api/motion-jobs/:id', async (req, res) => res.json(await motionJobs.get(req.params.id)));

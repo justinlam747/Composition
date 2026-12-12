@@ -1,4 +1,7 @@
+import { humanoidAppearanceSchema, type HumanoidAppearance } from './humanoidAppearance';
+import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL, type VideoModelId, type VideoResolution } from './videoModels';
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import type { Skybox } from './skybox';
 import { validateVelocityKeys, velocitySceneTime, velocityTime, type VelocityKey, type VelocityTrack, type VelocityWindow } from './velocity';
 import { validateValueHandles, valueProgress, type Axis, type ValueHandles } from './valueGraph';
 import { propGeometrySchema, type PropGeometry } from './propGeometry';
@@ -27,12 +30,19 @@ export interface SceneObject {
   id: string; kind: 'humanoid' | 'box'; name: string;
   dimensions: Vec3; position: Vec3; rotation: Vec3; scale: Vec3; referenceAssetIds: string[];
   hidden?: boolean;
-  appearance?: 'spider';
+  pose?: Record<string, Vec3>;
+  appearance?: HumanoidAppearance;
   geometry?: PropGeometry;
+  modelAssetId?: string;
+  // Global translation shared by the static pose and all position animation.
+  // Older scenes omit this layer and retain their original world coordinates.
+  globalPosition?: Vec3;
 }
 export interface ImageRequest { id: string; prompt: string; guideAssetId?: string; count?: number; paired?: boolean; referenceAssetIds?: string[] }
 export interface Generation {
-  videoModel?: 'seedance' | 'veo';
+  videoModel?: VideoModelId;
+  videoResolution?: VideoResolution;
+  guideViewSignature?: string;
   guideAssetId: string; sourceSignature: string; jobId?: string; outputAssetId?: string; instructions?: string;
   imageRequest?: ImageRequest; imageAssetIds?: string[]; referenceAssetIds?: string[];
   imageSources?: Record<string, string>; baselineAssetId?: string;
@@ -41,6 +51,7 @@ export interface Generation {
 }
 export interface ShotCamera { position: Vec3; rotation: Vec3 }
 export interface Project {
+  skybox?: Skybox;
   version: 2;
   id: string;
   rig: 'take-one-mannequin-v1';
@@ -93,7 +104,7 @@ export function makeObject(kind: SceneObject['kind'], count = 0): SceneObject {
   return { id: kind === 'humanoid' ? HUMANOID_ID : uid(), kind, name: kind === 'humanoid' ? 'Mannequin' : `Box ${count + 1}`,
     dimensions: kind === 'humanoid' ? [...HUMANOID_DIMENSIONS] : [1, 1, 1], position: kind === 'humanoid' ? [0, 0, 0] : [1.5 + count % 4 * 1.25, 0, -Math.floor(count / 4) * 1.25 || 0], rotation: [0, 0, 0], scale: [1, 1, 1], referenceAssetIds: [] };
 }
-export const trackId = (target: string, channel: Channel) => `${target}:${channel}`;
+const trackId = (target: string, channel: Channel) => `${target}:${channel}`;
 export const snapTime = (time: number, duration: number) => Math.round(Math.max(0, Math.min(duration, time)) * 30) / 30;
 export function makeProject(): Project {
   return { version: 2, id: uid(), rig: 'take-one-mannequin-v1', name: 'Untitled take', duration: 5, fps: 30, objects: [makeObject('humanoid')], demo: false, tracks: [] };
@@ -152,17 +163,33 @@ export function sampleTrack(track: Track | undefined, time: number, fallback: Ve
     return progress === undefined ? route?.[i] ?? MathUtils.lerp(v, b.value[i], t) : MathUtils.lerp(v, b.value[i], progress);
   }) as Vec3;
 }
-export function easeProgress(ease: Ease, t: number, power = 2) {
+function easeProgress(ease: Ease, t: number, power = 2) {
   const exponent = Math.max(.25, Math.min(4, Number.isFinite(power) ? power : 2));
   return ease === 'smooth' ? t * t * (3 - 2 * t) : ease === 'ease-in' ? t ** exponent : ease === 'ease-out' ? 1 - (1 - t) ** exponent : t;
 }
 export function sample(project: Project, target: string, channel: Channel, time: number, objectId = HUMANOID_ID): Vec3 {
   const object = project.objects.find(o => o.id === objectId);
   const cameraValue = objectId === CAMERA_ID && channel !== 'scale' ? project.camera?.[channel] : undefined;
-  const fallback = cameraValue ?? (target === 'model' && object ? object[channel] : defaultValue(target, channel));
+  const fallback = cameraValue ?? (channel === 'rotation' ? object?.pose?.[target] : undefined) ?? (target === 'model' && object ? object[channel] : defaultValue(target, channel));
   const clip = clipAt(project, time, objectId);
-  return sampleTrack((clip?.tracks ?? project.tracks).find(t => t.objectId === objectId && t.target === target && t.channel === channel),
+  const value = sampleTrack((clip?.tracks ?? project.tracks).find(t => t.objectId === objectId && t.target === target && t.channel === channel),
     clip ? clipSourceTime(clip, time) : motionTime(project, time, objectId), fallback);
+  return target === 'model' && channel === 'position' && object?.globalPosition
+    ? value.map((v, axis) => v + object.globalPosition![axis]) as Vec3 : value;
+}
+export function objectPosition(object: SceneObject): Vec3 {
+  return object.position.map((v, axis) => v + (object.globalPosition?.[axis] ?? 0)) as Vec3;
+}
+export function relativePosition(project: Project, objectId: string, value: Vec3): Vec3 {
+  const offset = project.objects.find(object => object.id === objectId)?.globalPosition;
+  return value.map((v, axis) => v - (offset?.[axis] ?? 0)) as Vec3;
+}
+export function translateObject(project: Project, objectId: string, delta: Vec3): Project {
+  const object = project.objects.find(value => value.id === objectId && !value.hidden);
+  if (!object || !validVec(delta)) throw new Error('Select a visible object and a valid position.');
+  const globalPosition = delta.map((v, axis) => v + (object.globalPosition?.[axis] ?? 0)) as Vec3;
+  if (!validVec(globalPosition)) throw new Error('Invalid global position.');
+  return { ...project, objects: project.objects.map(value => value.id === objectId ? { ...value, globalPosition } : value) };
 }
 // Between blocks, hold the previous end pose. Motion only advances inside a block.
 export function clipAt(project: Project, time: number, objectId: string) {
@@ -274,26 +301,40 @@ export function parseProject(raw: string): Project {
   return validateProject(p);
 }
 export const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id);
-export const validVec = (v: unknown, min = -10000, max = 10000): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max);
+const validVec = (v: unknown, min = -10000, max = 10000): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max);
 export function validateProject(input: unknown): Project {
   const p = structuredClone(input) as Project;
   if (!p || p.version !== 2 || !validId(p.id) || p.rig !== 'take-one-mannequin-v1' || p.fps !== 30 || typeof p.name !== 'string' || p.name.length > 120 ||
     !Number.isFinite(p.duration) || p.duration < 2 || p.duration > 10 || typeof p.demo !== 'boolean' ||
     !Array.isArray(p.objects) || p.objects.length > 32 || !Array.isArray(p.tracks) || p.tracks.length > 115) throw new Error('This file is not a compatible composition scene.');
   if (p.camera !== undefined && (!p.camera || !validVec(p.camera.position) || !validVec(p.camera.rotation))) throw new Error('Invalid camera pose.');
+  // Older projects may still reference retired Gaussian scenery. Keep the editable scene and skybox.
+  if ('environment' in p) delete p.environment;
+  if (p.skybox !== undefined) {
+    const s = p.skybox;
+    if (!s || !validId(s.assetId) || typeof s.name !== 'string' || !s.name.trim() || s.name.length > 255 ||
+      !Number.isFinite(s.rotation) || s.rotation < 0 || s.rotation > 360 || !Number.isFinite(s.brightness) || s.brightness < 0 || s.brightness > 5 ||
+      typeof s.lighting !== 'boolean' || typeof s.showFloor !== 'boolean') throw new Error('Invalid skybox settings.');
+  }
   const objects = new Map<string, SceneObject>();
   for (const o of p.objects) {
+    if (o?.pose !== undefined && (o.kind !== 'humanoid' || !o.pose || Array.isArray(o.pose) || typeof o.pose !== 'object' || !Object.entries(o.pose).every(([id, value]) => BONES.some(bone => bone.id === id) && validVec(value)))) throw new Error('Invalid static character pose.');
     if (o?.geometry !== undefined && (o.kind !== 'box' || !propGeometrySchema.safeParse(o.geometry).success)) throw new Error('Invalid prop geometry.');
+    if (o?.modelAssetId !== undefined && (!validId(o.modelAssetId) || o.geometry !== undefined)) throw new Error('Invalid object model.');
     if (!o || !validId(o.id) || o.id === CAMERA_ID || objects.has(o.id) || !['humanoid', 'box'].includes(o.kind) ||
       (o.kind === 'box' && o.id === HUMANOID_ID) || typeof o.name !== 'string' || !o.name.trim() || o.name.length > 120 ||
       !validVec(o.dimensions, .05, 20) || !validVec(o.position) || !validVec(o.rotation) || !validVec(o.scale, .05, 10) ||
+      (o.globalPosition !== undefined && !validVec(o.globalPosition)) ||
       !Array.isArray(o.referenceAssetIds) || o.referenceAssetIds.length > 9 || !o.referenceAssetIds.every(validId) ||
       (o.hidden !== undefined && typeof o.hidden !== 'boolean') ||
-      (o.appearance !== undefined && (o.appearance !== 'spider' || o.kind !== 'humanoid'))) throw new Error('Invalid scene object.');
+      (o.appearance !== undefined && (!humanoidAppearanceSchema.safeParse(o.appearance).success || o.kind !== 'humanoid'))) throw new Error('Invalid scene object.');
     objects.set(o.id, o);
   }
+  // Retain saved assets and job IDs from retired-provider projects. New requests use Seedance.
+  if (p.generation && ['veo', 'ltx-draft'].includes(p.generation.videoModel as string)) p.generation.videoModel = DEFAULT_VIDEO_MODEL;
   const generationImages = new Set(Array.isArray(p.generation?.imageAssetIds) ? p.generation.imageAssetIds : []);
-  if (p.generation && ((p.generation.videoModel !== undefined && !['seedance', 'veo'].includes(p.generation.videoModel)) || !validId(p.generation.guideAssetId) || typeof p.generation.sourceSignature !== 'string' || p.generation.sourceSignature.length > 100 ||
+  if (p.generation?.guideViewSignature !== undefined && (typeof p.generation.guideViewSignature !== 'string' || p.generation.guideViewSignature.length > 1000)) throw new Error('Invalid guide view.');
+  if (p.generation && ((p.generation.videoModel !== undefined && !VIDEO_MODELS.some(model => model.id === p.generation!.videoModel)) || (p.generation.videoResolution !== undefined && !['480p', '720p'].includes(p.generation.videoResolution)) || !validId(p.generation.guideAssetId) || typeof p.generation.sourceSignature !== 'string' || p.generation.sourceSignature.length > 100 ||
     (p.generation.jobId !== undefined && !validId(p.generation.jobId)) || (p.generation.outputAssetId !== undefined && !validId(p.generation.outputAssetId)) ||
     (p.generation.imageRequest !== undefined && (!p.generation.imageRequest || !validId(p.generation.imageRequest.id) || typeof p.generation.imageRequest.prompt !== 'string' || !p.generation.imageRequest.prompt.trim() || p.generation.imageRequest.prompt.length > 4000 ||
       (p.generation.imageRequest.guideAssetId !== undefined && !validId(p.generation.imageRequest.guideAssetId)) || (p.generation.imageRequest.count !== undefined && (!Number.isSafeInteger(p.generation.imageRequest.count) || p.generation.imageRequest.count < 1)) || (p.generation.imageRequest.referenceAssetIds !== undefined && (!Array.isArray(p.generation.imageRequest.referenceAssetIds) || !p.generation.imageRequest.referenceAssetIds.every(validId))) || (p.generation.imageRequest.paired !== undefined && (typeof p.generation.imageRequest.paired !== 'boolean' || p.generation.imageRequest.paired && !p.generation.imageRequest.guideAssetId)))) ||

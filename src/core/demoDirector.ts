@@ -3,10 +3,10 @@ import { HUMANOID_DIMENSIONS, HUMANOID_ID, type Project, type SceneObject, type 
 import { deskGeometry, type PropGeometry } from './propGeometry';
 
 export const DEMO_TABLE_ID = 'demo-classroom-table';
-export const DEMO_SCREEN_ID = 'demo-projector-screen';
-export const DEMO_CHAIR_IDS = ['demo-chair-1', 'demo-chair-2', 'demo-chair-3', 'demo-chair-4'] as const;
+const DEMO_SCREEN_ID = 'demo-projector-screen';
+const DEMO_CHAIR_IDS = ['demo-chair-1', 'demo-chair-2', 'demo-chair-3', 'demo-chair-4'] as const;
 export const DEMO_AUDIENCE_IDS = ['demo-audience-1', 'demo-audience-2', 'demo-audience-3', 'demo-audience-4'] as const;
-export const DEMO_IDS = new Set<string>([HUMANOID_ID, DEMO_TABLE_ID, DEMO_SCREEN_ID, ...DEMO_CHAIR_IDS, ...DEMO_AUDIENCE_IDS]);
+const DEMO_IDS = new Set<string>([HUMANOID_ID, DEMO_TABLE_ID, DEMO_SCREEN_ID, ...DEMO_CHAIR_IDS, ...DEMO_AUDIENCE_IDS]);
 
 export const DEMO_CLASSROOM_RESPONSE = 'I’ll stage a classroom with a long table, a projector screen, four evenly spaced chairs with seated humanoids, and one presenter standing in front. Review the preview, then apply it.';
 export const DEMO_MOVE_RESPONSE = 'I’ll move the long table exactly 2 meters away from the chairs, toward the front of the classroom. Review the preview, then apply it.';

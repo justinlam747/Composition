@@ -1,3 +1,4 @@
+import { addSampleAnimation } from './helpers/animation';
 import { expect, test, type Page } from '@playwright/test';
 
 async function cameraState(page: Page) {
@@ -50,6 +51,7 @@ test('camera view moves the saved camera, supports keyframes and reload, and kee
 
 test('camera is selectable without scale controls, deletable and undoable', async ({ page }) => {
   await ready(page); await page.getByRole('button', { name: 'Objects', exact: true }).click();
+  await page.getByLabel('New object type').selectOption('camera');
   await page.getByRole('button', { name: 'Add camera', exact: true }).click();
   await page.getByRole('button', { name: 'Close objects panel', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Set camera from this view', exact: true })).toBeVisible();
@@ -122,9 +124,7 @@ test('camera manual keys stay visible and open from the animation blocks timelin
     }
     studio.import(JSON.stringify(project));
   });
-  await page.getByRole('button', { name: 'Animations', exact: true }).click();
-  await page.getByRole('button', { name: 'Add Drop to floor', exact: true }).click();
-  await page.getByRole('button', { name: 'Close animations panel', exact: true }).click();
+  await addSampleAnimation(page);
   const middleKey = page.getByRole('button', { name: 'Camera manual key at 2.50 seconds', exact: true });
   await expect(middleKey).toBeVisible();
   await middleKey.click();
@@ -154,7 +154,7 @@ test('guide export replays the scene camera while the editor is in Orbit view', 
   expect((await cameraState(page)).camera).toBe('orbit');
   await page.getByRole('button', { name: 'Scene menu', exact: true }).click();
   await page.getByRole('button', { name: 'Output', exact: true }).click();
-  await page.getByRole('button', { name: 'Create preview', exact: true }).click();
+
   const guide = page.getByLabel('Guide preview', { exact: true });
   await expect(guide).toBeVisible({ timeout: 90000 });
   await expect.poll(() => guide.evaluate(node => (node as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);

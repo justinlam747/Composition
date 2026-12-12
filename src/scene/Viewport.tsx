@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { createProp } from './prop';
+import { createProp, propSignature } from './prop';
 import { registerDirectorCapture } from './directorCapture';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { MousePointer2, Move, Rotate3D, Maximize, Camera, Focus, Box, Minimize2, Maximize2 } from 'lucide-react';
-import { BONES, CAMERA_ID, HUMANOID_DIMENSIONS, HUMANOID_ID, clipAt, clipSourceTime, hasCharacter, hasTarget, type Project, MAX_ROTATION_PATH_POINTS, fromQuaternion, rotationPathTo, sample, toQuaternion, unwrapRotation, type Vec3 } from '../core/project';
+import { MousePointer2, Move, Rotate3D, Maximize, Camera, Box, Minimize2, Maximize2 } from 'lucide-react';
+import { CAMERA_ID, HUMANOID_DIMENSIONS, HUMANOID_ID, clipAt, clipSourceTime, hasTarget, type Project, MAX_ROTATION_PATH_POINTS, fromQuaternion, rotationPathTo, sample, toQuaternion, unwrapRotation, type Vec3 } from '../core/project';
 import { clipPreview } from '../core/clips';
 import { studio, useStudio } from '../core/store';
 import { refineRotationPath } from '../core/rotationPath';
+import { sceneSignature } from '../core/proposals';
 import { createMannequin, type Mannequin } from './mannequin';
 import { registerGuideExporter, recordCanvas } from './guideExport';
 import { gizmoSizeForPart } from './gizmoSize';
-import { cameraPreviewFrame, createShotCamera, MIN_PREVIEW_SCALE } from './shotCamera';
+import { cameraFrame, cameraPreviewFrame, createShotCamera, MIN_PREVIEW_SCALE, SHOT_ASPECT } from './shotCamera';
 import { changeCameraView, registerCameraNavigation } from './cameraNavigation';
-import { phoneCamera } from './phoneCamera';
+import { phoneCamera, registerPhonePovAnchor, usePhoneCamera } from './phoneCamera';
 import { createWebLine } from './webLine';
+import { createSkyboxController } from './skybox';
 
 export default function Viewport({ active = true }: { active?: boolean }) {
   const activeView = useRef(active);
@@ -24,11 +26,17 @@ export default function Viewport({ active = true }: { active?: boolean }) {
   const matchCamera = useRef<() => void>(() => {});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [propStatus, setPropStatus] = useState('');
+  const [appearanceStatus, setAppearanceStatus] = useState('');
+  const [skyboxStatus, setSkyboxStatus] = useState('');
   const [frameScale, setFrameScale] = useState(1);
   const resizeCameraPreview = useRef<(scale: number, resetPosition?: boolean) => void>(() => {});
   const state = useStudio();
+  const phone = usePhoneCamera();
+  const inPov = state.phoneControl && phone.mode === 'pov';
   useEffect(() => {
     const container = host.current!;
+    let viewed = false;
     setLoading(true); setError('');
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
@@ -44,6 +52,7 @@ export default function Viewport({ active = true }: { active?: boolean }) {
     const orbit = new OrbitControls(camera, renderer.domElement); orbit.target.set(0, .95, 0); orbit.enableDamping = true; orbit.minDistance = .5; orbit.maxDistance = 16; orbit.maxPolarAngle = Math.PI * .49;
     orbit.update();
     const shot = createShotCamera(scene);
+    const povCamera = new THREE.PerspectiveCamera(65, SHOT_ASPECT, .03, 60);
     function editorPose() { return { position: camera.position.toArray() as Vec3, rotation: fromQuaternion(camera.quaternion) }; }
     function enterCamera() {
       if (!studio.get().project.camera) studio.addCamera(editorPose());
@@ -62,41 +71,58 @@ export default function Viewport({ active = true }: { active?: boolean }) {
     const groundMaterial = new THREE.MeshStandardMaterial({ color: '#e6e4df', roughness: 1 });
     const ground = new THREE.Mesh(groundGeometry, groundMaterial); ground.rotation.x = -Math.PI / 2; ground.position.y = -.015; ground.receiveShadow = true; scene.add(ground);
     const grid = new THREE.GridHelper(40, 80, '#b5b4ae', '#d1d0c9'); grid.position.y = -.009; scene.add(grid);
+    const skybox = createSkyboxController(scene, ground, setSkyboxStatus);
     const placement = new THREE.Mesh(new THREE.RingGeometry(.1, .15, 40), new THREE.MeshBasicMaterial({ color: '#9c652f', side: THREE.DoubleSide, depthTest: false }));
     placement.rotation.x = -Math.PI / 2; placement.renderOrder = 100; placement.visible = false; scene.add(placement);
     const models = new Map<string, Mannequin>();
-    const modelLoads = new Map<string, Promise<Mannequin>>();
-    const failedModels = new Set<string>();
-    const wantedModels = new Set(studio.get().project.objects.filter(object => object.kind === 'humanoid').map(object => object.id));
+    const modelLoads = new Map<string, { assetId?: string; promise: Promise<Mannequin> }>();
+    const failedModels = new Map<string, string | undefined>();
+    const wantedModels = new Map(studio.get().project.objects.filter(object => object.kind === 'humanoid').map(object => [object.id, object.modelAssetId]));
     const webLine = createWebLine(content);
     const props = new Map<string, ReturnType<typeof createProp>>();
-    function ensureModel(id: string) {
-      const ready = models.get(id); if (ready) return Promise.resolve(ready);
-      const pending = modelLoads.get(id); if (pending) return pending;
-      const load = createMannequin().then(model => {
-        if (disposed || !wantedModels.has(id)) { model.dispose(); return model; }
+    function ensureModel(id: string, assetId = wantedModels.get(id)) {
+      const ready = models.get(id); if (ready && ready.assetId === assetId) return Promise.resolve(ready);
+      const pending = modelLoads.get(id); if (pending && pending.assetId === assetId) return pending.promise;
+      const load = createMannequin(assetId).then(model => {
+        if (disposed || modelLoads.get(id)?.promise !== load || !wantedModels.has(id) || wantedModels.get(id) !== assetId) { model.dispose(); return model; }
         model.root.userData.objectId = id;
         model.meshes.forEach(mesh => { mesh.userData.objectId = id; });
         model.markers.forEach(marker => { marker.userData.objectId = id; });
-        models.set(id, model); content.add(model.root); scene.add(model.helper); lastProject = null;
+        models.set(id, model); content.add(model.root); scene.add(model.helper); lastProject = null; lastSelection = ''; sizedSelection = '';
+        failedModels.delete(id);
+        if (!failedModels.size) setError('');
         return model;
-      }).catch(error => { failedModels.add(id); throw error; }).finally(() => modelLoads.delete(id));
-      modelLoads.set(id, load); return load;
+      }).catch(error => {
+        if (!disposed && modelLoads.get(id)?.promise === load && wantedModels.has(id) && wantedModels.get(id) === assetId) {
+          failedModels.set(id, assetId); setError(id === HUMANOID_ID ? 'The humanoid could not load. Reload to try again.' : 'A humanoid could not load. Reload to try again.');
+        }
+        throw error;
+      }).finally(() => { if (modelLoads.get(id)?.promise === load) modelLoads.delete(id); });
+      modelLoads.set(id, { assetId, promise: load }); return load;
     }
     function syncObjects(project: Project, time: number) {
       const currentObjects = new Map(project.objects.map(object => [object.id, object]));
-      wantedModels.clear(); project.objects.filter(object => object.kind === 'humanoid').forEach(object => wantedModels.add(object.id));
+      wantedModels.clear(); project.objects.filter(object => object.kind === 'humanoid').forEach(object => wantedModels.set(object.id, object.modelAssetId));
+      for (const [id, assetId] of failedModels) if (!wantedModels.has(id) || wantedModels.get(id) !== assetId) { failedModels.delete(id); if (!failedModels.size) setError(''); }
       for (const [id, prop] of props) if (currentObjects.get(id)?.kind !== 'box') { content.remove(prop.root); prop.dispose(); props.delete(id); }
-      for (const [id, model] of models) if (currentObjects.get(id)?.kind !== 'humanoid') { content.remove(model.root); scene.remove(model.helper); model.dispose(); models.delete(id); }
+      for (const [id, model] of models) if (currentObjects.get(id)?.kind !== 'humanoid' || currentObjects.get(id)?.modelAssetId !== model.assetId) {
+        if (studio.get().objectId === id) transform.detach();
+        content.remove(model.root); scene.remove(model.helper); model.dispose(); models.delete(id); lastSelection = ''; sizedSelection = '';
+      }
       for (const object of project.objects) {
         let root: THREE.Object3D | undefined;
         const model = object.kind === 'humanoid' ? models.get(object.id) : undefined;
-        if (object.kind === 'humanoid') { root = model?.root; if (!model && !modelLoads.has(object.id) && !failedModels.has(object.id)) { void ensureModel(object.id).catch(() => setError('A humanoid could not load. Reload to try again.')); } }
+        if (object.kind === 'humanoid') {
+          root = model?.root;
+          const pending = modelLoads.get(object.id), failed = failedModels.has(object.id) && failedModels.get(object.id) === object.modelAssetId;
+          if (!model && (!pending || pending.assetId !== object.modelAssetId) && !failed) void ensureModel(object.id, object.modelAssetId).catch(() => {});
+        }
         else {
           let prop = props.get(object.id);
-          if (!prop || prop.signature !== JSON.stringify(object.geometry)) {
+          if (!prop || prop.signature !== propSignature(object)) {
             if (prop) { content.remove(prop.root); prop.dispose(); }
             prop = createProp(object); content.add(prop.root); props.set(object.id, prop);
+            void prop.ready.then(() => { if (!disposed && props.get(object.id) === prop) { lastProject = null; lastSelection = ''; sizedSelection = ''; } }).catch(() => { if (!disposed) lastProject = null; });
             lastSelection = ''; sizedSelection = '';
           }
           prop.resize(object.dimensions); root = prop.root;
@@ -108,13 +134,31 @@ export default function Viewport({ active = true }: { active?: boolean }) {
         root.scale.fromArray(sample(project, 'model', 'scale', time, object.id));
         if (object.kind === 'humanoid' && model) {
           root.scale.multiply(new THREE.Vector3(...object.dimensions.map((value, index) => value / HUMANOID_DIMENSIONS[index]) as Vec3));
-          model.setHeroAppearance(object.appearance === 'spider');
+          model.appearance.update(object.appearance);
           for (const id of model.bones.keys()) model.setJointPose(id, sample(project, id, 'rotation', time, object.id));
         }
       }
+      const visibleProps = project.objects.filter(object => object.kind === 'box' && !object.hidden).map(object => props.get(object.id)!);
+      setPropStatus(visibleProps.find(prop => prop.error)?.error ?? (visibleProps.some(prop => !prop.loaded) ? 'Loading object models...' : ''));
       webLine.update(project, time, models.get(HUMANOID_ID) ?? null);
     }
     function selectedModel() { return models.get(studio.get().objectId); }
+    const unregisterPov = registerPhonePovAnchor(async objectId => {
+      const before = studio.get();
+      const object = before.project.objects.find(object => object.id === objectId && object.kind === 'humanoid' && !object.hidden);
+      if (!object) throw new Error('Select a visible humanoid for POV.');
+      const model = await ensureModel(objectId, object.modelAssetId);
+      if (disposed || before.project !== studio.get().project || before.time !== studio.get().time) throw new Error('The scene changed while preparing POV. Set the starting pose again.');
+      syncObjects(before.project, before.time);
+      const parent = new THREE.Quaternion();
+      for (const id of ['hips', 'spine', 'chest', 'neck']) parent.multiply(toQuaternion(sample(before.project, id, 'rotation', before.time, objectId)));
+      const eye = model.getPartBounds('head').getCenter(new THREE.Vector3());
+      if (!Number.isFinite(eye.x + eye.y + eye.z)) throw new Error('This character has no usable head for POV.');
+      model.root.worldToLocal(eye);
+      return { position: model.root.position.toArray() as Vec3, rotation: sample(before.project, 'model', 'rotation', before.time, objectId),
+        headRotation: sample(before.project, 'head', 'rotation', before.time, objectId), parentRotation: fromQuaternion(parent),
+        eyeOffset: eye.toArray() as Vec3, scale: model.root.scale.toArray() as Vec3 };
+    });
     function selectedRoot() { return studio.get().objectId === CAMERA_ID ? shot.camera : selectedModel()?.root ?? props.get(studio.get().objectId)?.root; }
 
     const transform = new TransformControls(camera, renderer.domElement); transform.setSize(.8); scene.add(transform.getHelper());
@@ -140,7 +184,7 @@ export default function Viewport({ active = true }: { active?: boolean }) {
       lastTime = -1; lastProject = null; frameRequest = -1;
       setLoading(false);
     }).catch(() => {
-      if (!disposed) { setLoading(false); setError('The humanoid could not load. Reload to try again.'); }
+      if (!disposed) setLoading(false);
     });
     transform.addEventListener('mouseDown', () => {
       dragging = true; studio.patch({ playing: false }); studio.begin();
@@ -181,7 +225,7 @@ export default function Viewport({ active = true }: { active?: boolean }) {
       if (s.channel === 'scale' && selectedObject?.kind === 'humanoid') value = value.map((v, i) => v / (selectedObject.dimensions[i] / HUMANOID_DIMENSIONS[i])) as Vec3;
       if (s.channel === 'scale') value.forEach((v, i) => value[i] = Math.max(.05, Math.min(10, v)));
       const route = refinementBase ? refineRotationPath(refinementBase, value) : rotationPath;
-      studio.setValue(value, s.channel === 'rotation' ? route ?? undefined : undefined);
+      studio.setTransformValue(value, s.channel === 'rotation' ? route ?? undefined : undefined, true);
     });
     const ray = new THREE.Raycaster(), pointer = new THREE.Vector2(), start = new THREE.Vector2();
     let holding = false, piloting = false, previewPanning = false;
@@ -308,20 +352,36 @@ export default function Viewport({ active = true }: { active?: boolean }) {
       const s = studio.get();
       if (s.exporting) return;
       if (!activeView.current) { blur(); return; }
+      viewed = true;
       const phoneReleased = wasPhoneControlled && !s.phoneControl;
       wasPhoneControlled = s.phoneControl;
       if (editSource !== s.project || editId !== s.editingClip) { editSource = s.project; editId = s.editingClip; editView = clipPreview(s.project, s.editingClip); }
       const project = s.preview ?? editView ?? s.project;
+      const pixelRatio = Math.min(devicePixelRatio, 2);
+      if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
       const inShot = s.camera === 'shot';
       const marker = s.preview ? s.directorPreviewPlacement : s.directorPlacement;
       placement.visible = !!marker;
-      if (marker) placement.position.set(marker[0], .005, marker[2]);
+      if (marker) placement.position.set(marker[0], marker[1] + .005, marker[2]);
       if (piloting && (!inShot || s.phoneControl || s.playing || s.exporting || s.preview)) blur();
-      grid.visible = s.showGrid;
+      skybox.update(project.skybox);
+      grid.visible = s.showGrid && (!project.skybox || project.skybox.showFloor);
+      const pov = s.phoneControl ? phoneCamera.pov() : undefined;
       const poseChanged = phoneReleased || s.time !== lastTime || project !== lastProject;
       if (poseChanged && !dragging) { syncObjects(project, s.time); shot.sync(project, s.time); lastTime = s.time; lastProject = project; }
+      const visibleSkins = project.objects.filter(object => object.kind === 'humanoid' && !object.hidden).map(object => models.get(object.id)?.appearance);
+      setAppearanceStatus(visibleSkins.find(skin => skin?.error)?.error ?? (visibleSkins.some(skin => skin && !skin.loaded) ? 'Loading humanoid textures...' : ''));
       const phonePose = s.phoneControl ? phoneCamera.pose() : undefined;
-      if (phonePose) { shot.camera.position.fromArray(phonePose.position); shot.camera.quaternion.fromArray(phonePose.quaternion); }
+      if (phonePose && !pov) { shot.camera.position.fromArray(phonePose.position); shot.camera.quaternion.fromArray(phonePose.quaternion); }
+      if (pov) {
+        const model = models.get(pov.objectId);
+        if (model) {
+          model.root.position.fromArray(pov.position); model.root.quaternion.fromArray(pov.quaternion);
+          for (const [id, rotation] of Object.entries(pov.joints)) model.setJointPose(id, rotation);
+          model.root.scale.fromArray(pov.scale); model.setJointPose('head', pov.headRotation);
+        }
+        povCamera.position.fromArray(pov.view.position); povCamera.quaternion.fromArray(pov.view.quaternion);
+      }
       shot.show(!!project.camera && !inShot);
       models.forEach((model, id) => {
         const selected = s.selectionActive && s.objectId === id;
@@ -329,8 +389,8 @@ export default function Viewport({ active = true }: { active?: boolean }) {
         model.helper.visible = model.root.visible && !s.preview && selected && s.showRig;
         model.markers.forEach((marker, joint) => { marker.visible = model.root.visible && !s.preview && selected && s.showRig; marker.scale.setScalar(joint === s.selected ? 1.8 : 1); });
       });
-      props.forEach((prop, id) => prop.meshes.forEach(mesh => mesh.material.emissive.set(!s.preview && s.selectionActive && s.objectId === id && !s.playing ? '#372315' : '#000000')));
-      const selection = !inShot && !s.preview && s.selectionActive && hasTarget(project, s.objectId) && !s.playing ? `${s.objectId}:${s.selected}` : '';
+      props.forEach((prop, id) => prop.highlight(!s.preview && s.selectionActive && s.objectId === id && !s.playing));
+      const selection = !s.phoneControl && !inShot && !s.preview && s.selectionActive && hasTarget(project, s.objectId) && !s.playing ? `${s.objectId}:${s.selected}` : '';
       if (selection !== lastSelection) {
         const object = s.selected === 'model' ? selectedRoot() : selectedModel()?.bones.get(s.selected);
         if (selection && object) transform.attach(object); else transform.detach(); lastSelection = selection;
@@ -354,47 +414,81 @@ export default function Viewport({ active = true }: { active?: boolean }) {
         const center = (selectedRoot()?.position.clone() ?? new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0));
         camera.position.copy(center).add(new THREE.Vector3(3.1, 1.1, 5.2)); orbit.target.copy(center); camera.lookAt(center); frameRequest = s.frameRequest;
       }
-      orbit.enabled = !s.exporting && !dragging && !s.directorPicking && s.camera === 'orbit';
+      orbit.enabled = !s.phoneControl && !s.exporting && !dragging && !s.directorPicking && s.camera === 'orbit';
       if (orbit.enabled) orbit.update();
       if (inShot && !s.phoneControl && !s.playing && !s.preview && [...keys].some(key => movementKeys.has(key))) {
         beginPilot();
         moveCamera(shot.camera, dt);
         savePilot();
       }
-      if (inShot) {
+      if (pov) {
+        const width = container.clientWidth, height = container.clientHeight;
+        const frame = cameraFrame(width, height);
+        renderer.setViewport(0, 0, width, height); renderer.setScissorTest(false);
+        renderer.clear();
+        renderer.setViewport(frame.x, height - frame.y - frame.height, frame.width, frame.height);
+        renderer.setScissor(frame.x, height - frame.y - frame.height, frame.width, frame.height); renderer.setScissorTest(true);
+        shot.show(false);
+        const model = models.get(pov.objectId);
+        if (model) model.root.visible = false;
+        try { renderer.render(scene, povCamera); }
+        finally { if (model) model.root.visible = true; }
+        renderer.setScissorTest(false); renderer.setViewport(0, 0, width, height);
+        // Return only the character's eyes to the phone, before drawing the film monitor.
+        if (skybox.isReady()) phoneCamera.preview(renderer.domElement, frame, width);
+        if (project.camera) {
+          const w = Math.min(width * .32, 360), h = w / SHOT_ASPECT;
+          renderer.setViewport(width - w - 16, 16, w, h); renderer.setScissor(width - w - 16, 16, w, h); renderer.setScissorTest(true);
+          renderer.render(scene, shot.camera);
+          renderer.setScissorTest(false); renderer.setViewport(0, 0, width, height);
+        }
+      } else if (inShot) {
         const width = container.clientWidth, height = container.clientHeight, frame = cameraPreviewFrame(width, height, previewScale, previewOffsetX, previewOffsetY);
         renderer.setViewport(0, 0, width, height); renderer.setScissorTest(false); renderer.clear();
         renderer.setViewport(frame.x, height - frame.y - frame.height, frame.width, frame.height);
         renderer.setScissor(frame.x, height - frame.y - frame.height, frame.width, frame.height); renderer.setScissorTest(true);
         renderer.render(scene, shot.camera); renderer.setScissorTest(false); renderer.setViewport(0, 0, width, height);
-        phoneCamera.preview(renderer.domElement, frame, width);
+        if (skybox.isReady()) phoneCamera.preview(renderer.domElement, frame, width);
       } else renderer.render(scene, camera);
     });
     let directorRenderer: THREE.WebGLRenderer | undefined;
+    const directorView = new THREE.PerspectiveCamera();
     const unregisterDirector = registerDirectorCapture(() => {
       const current = studio.get();
+      skybox.assertReady(current.project.skybox);
+      syncObjects(current.project, current.time);
+      if (current.project.objects.some(object => object.kind === 'box' && !object.hidden && !props.get(object.id)?.loaded)) throw new Error('Wait for object models to load before capturing the scene.');
+      current.project.objects.filter(object => object.kind === 'humanoid' && !object.hidden).forEach(object => models.get(object.id)?.appearance.assertReady());
       const visibleHumanoidsReady = current.project.objects.filter(object => object.kind === 'humanoid' && !object.hidden).every(object => models.has(object.id));
       if (disposed || !visibleHumanoidsReady || dragging || current.exporting || current.phoneControl || !activeView.current) throw new Error('Finish loading, dragging or capture before asking the director.');
       directorRenderer ??= new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       directorRenderer.setPixelRatio(1); directorRenderer.setSize(768, 432); directorRenderer.toneMapping = renderer.toneMapping; directorRenderer.toneMappingExposure = renderer.toneMappingExposure;
-      const view = (current.camera === 'shot' ? shot.camera : camera).clone(); view.aspect = 16 / 9; view.updateProjectionMatrix();
+      const view = directorView.copy(current.camera === 'shot' ? shot.camera : camera); view.aspect = 16 / 9; view.updateProjectionMatrix();
       const hidden = [grid, placement, transform.getHelper(), shot.body, shot.helper, ...[...models.values()].flatMap(model => [model.helper, ...model.markers.values()])];
       const visible = hidden.map(object => object.visible);
       try {
         syncObjects(current.project, current.time); hidden.forEach(object => { object.visible = false; }); models.forEach(model => model.highlightJoint(null));
-        props.forEach(prop => prop.meshes.forEach(mesh => mesh.material.emissive.set(0)));
+        props.forEach(prop => prop.highlight(false));
         directorRenderer.render(scene, view);
         return { image: directorRenderer.domElement.toDataURL('image/jpeg', .75), view: { position: view.position.toArray() as Vec3, rotation: fromQuaternion(view.quaternion), fov: view.fov } };
       } finally { hidden.forEach((object, index) => { object.visible = visible[index]; }); lastProject = null; }
     });
+    const exportView = () => studio.get().project.camera ? undefined : JSON.stringify([...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov, camera.aspect].map(value => Number(value.toFixed(5))));
     const unregisterExport = registerGuideExporter(async () => {
       await modelReady;
       if (disposed) throw new Error('The scene was closed. Return to the editor and try again.');
       if (studio.get().phoneControl) throw new Error('Stop phone control before exporting a guide.');
       if (dragging || studio.get().preview || studio.get().exporting) throw new Error('Finish loading or close the suggestion preview before exporting.');
       const snapshot = structuredClone(studio.get().project), previousTime = studio.get().time;
-      await Promise.all(snapshot.objects.filter(object => object.kind === 'humanoid' && !object.hidden).map(object => ensureModel(object.id)));
+      const sourceSignature = sceneSignature(snapshot);
+      syncObjects(snapshot, previousTime);
+      await Promise.all(snapshot.objects.filter(object => object.kind === 'box' && !object.hidden).map(object => props.get(object.id)!.ready));
+      await skybox.ready(snapshot.skybox);
+      await Promise.all(snapshot.objects.filter(object => object.kind === 'humanoid' && !object.hidden).map(async object => { const model = await ensureModel(object.id, object.modelAssetId); await model.appearance.ready(object.appearance); }));
+      if (disposed || sceneSignature(studio.get().project) !== sourceSignature || studio.get().preview || studio.get().exporting || studio.get().phoneControl || dragging) throw new Error('The scene changed while preparing capture. Try again.');
+      skybox.assertReady(snapshot.skybox);
       const captureCamera = snapshot.camera ? shot.camera.clone() : camera.clone();
+      const viewSignature = exportView();
       const capture = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       capture.setPixelRatio(1); capture.setSize(1280, 720); capture.shadowMap.enabled = true; capture.shadowMap.type = renderer.shadowMap.type;
       capture.toneMapping = renderer.toneMapping; capture.toneMappingExposure = renderer.toneMappingExposure;
@@ -404,7 +498,7 @@ export default function Viewport({ active = true }: { active?: boolean }) {
       try {
         shot.show(false);
         grid.visible = false; placement.visible = false; models.forEach(model => { model.helper.visible = false; model.highlightJoint(null); model.markers.forEach(marker => marker.visible = false); });
-        props.forEach(prop => prop.meshes.forEach(mesh => mesh.material.emissive.set(0)));
+        props.forEach(prop => prop.highlight(false));
         const blob = await recordCanvas(capture.domElement, snapshot.duration, time => {
           syncObjects(snapshot, time);
           if (snapshot.camera) {
@@ -413,14 +507,15 @@ export default function Viewport({ active = true }: { active?: boolean }) {
           }
           capture.render(scene, captureCamera); studio.patch({ time });
         });
-        return { blob, project: snapshot };
+        return { blob, project: snapshot, viewSignature };
       } finally {
         capture.dispose(); syncObjects(studio.get().project, previousTime); lastProject = null; lastTime = -1;
         studio.patch({ exporting: false, time: previousTime });
       }
-    });
+    // Opening a saved Output directly has no new Orbit framing to compare yet.
+    }, () => viewed ? exportView() : undefined);
     return () => {
-      disposed = true; blur(); unregisterNavigation(); unregisterExport(); unregisterDirector(); directorRenderer?.dispose(); placement.geometry.dispose(); placement.material.dispose(); renderer.setAnimationLoop(null); resize.disconnect(); shot.dispose(); webLine.dispose(); renderer.dispose();
+      disposed = true; renderer.setAnimationLoop(null); directorRenderer?.dispose(); renderer.dispose(); skybox.dispose(); blur(); unregisterNavigation(); unregisterPov(); unregisterExport(); unregisterDirector(); placement.geometry.dispose(); placement.material.dispose(); resize.disconnect(); shot.dispose(); webLine.dispose();
       renderer.domElement.removeEventListener('pointerdown', pointerDown); renderer.domElement.removeEventListener('pointermove', pointerMove); renderer.domElement.removeEventListener('pointerup', pointerUp); renderer.domElement.removeEventListener('pointercancel', blur);
       renderer.domElement.removeEventListener('wheel', wheel);
       window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', visibility);
@@ -428,12 +523,16 @@ export default function Viewport({ active = true }: { active?: boolean }) {
       (Array.isArray(grid.material) ? grid.material : [grid.material]).forEach(m => m.dispose()); groundGeometry.dispose(); groundMaterial.dispose(); keyLight.shadow.map?.dispose(); renderer.domElement.remove();
     };
   }, []);
-  return <section className={`viewport${state.camera === 'shot' ? ' shot-active' : ''}`} aria-label="Scene editor" aria-busy={loading && !error}>
-    <div ref={host} className="canvas-host"><div className="shot-frame" hidden={state.camera !== 'shot'} aria-label="Camera frame"><span>Camera · 16:9 · {Math.round(frameScale * 100)}%</span></div></div>
-    {state.camera === 'shot' && <button className="camera-frame-toggle icon-button" title={frameScale < 1 ? 'Reset camera preview' : 'Shrink camera preview'} aria-label={frameScale < 1 ? 'Reset camera preview' : 'Shrink camera preview'} aria-pressed={frameScale < 1} onClick={() => resizeCameraPreview.current(frameScale < 1 ? 1 : .72, frameScale < 1)}>{frameScale < 1 ? <Maximize2 size={18} /> : <Minimize2 size={18} />}</button>}
+  return <section className={`viewport${state.camera === 'shot' && !inPov ? ' shot-active' : ''}`} aria-label="Scene editor" aria-busy={loading && !error}>
+    <div ref={host} className="canvas-host"><div className="shot-frame" hidden={state.camera !== 'shot' || inPov} aria-label="Camera frame"><span>Camera · 16:9 · {Math.round(frameScale * 100)}%</span></div></div>
+    {inPov && <div className="pov-view-label">Character POV{phone.paused ? ' · Paused' : ''}</div>}
+    {inPov && state.project.camera && <div className="pov-film-label">Film camera · 16:9</div>}
+    {state.camera === 'shot' && !inPov && <button className="camera-frame-toggle icon-button" title={frameScale < 1 ? 'Reset camera preview' : 'Shrink camera preview'} aria-label={frameScale < 1 ? 'Reset camera preview' : 'Shrink camera preview'} aria-pressed={frameScale < 1} onClick={() => resizeCameraPreview.current(frameScale < 1 ? 1 : .72, frameScale < 1)}>{frameScale < 1 ? <Maximize2 size={18} /> : <Minimize2 size={18} />}</button>}
     {error && <div className="viewport-error" role="alert">{error}</div>}
+    {appearanceStatus && <div role="status" className="skybox-status humanoid-status">{appearanceStatus}</div>}
+    {skyboxStatus && <div className="skybox-status" role="status">{skyboxStatus}</div>}
+    {propStatus && <div className="viewport-notice" role="status">{propStatus}</div>}
     {state.directorPicking && <div className="director-placement-hint" role="status">Click the floor to place your marker <button onClick={() => studio.patch({ directorPicking: false })}>Cancel</button></div>}
-    <div className="viewport-top">{state.camera !== 'shot' && <button className="frame-button icon-button" title="Frame selection (F)" aria-label="Frame character" onClick={() => studio.patch({ frameRequest: state.frameRequest + 1 })}><Focus size={19} /></button>}</div>
     {!state.preview && !state.exporting && !error && <div className="viewport-tools">
       <button title="Move model (G)" aria-label="Move model" className={state.mode === 'translate' ? 'active' : ''} onClick={() => studio.setMode('translate')}><Move size={18} /></button>
       <button title="Rotate selected joint or model (R)" aria-label="Rotate selection" className={state.mode === 'rotate' ? 'active' : ''} onClick={() => studio.setMode('rotate')}><Rotate3D size={19} /></button>

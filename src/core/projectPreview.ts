@@ -2,7 +2,8 @@ import { BONES, CAMERA_ID, sample, type Project, type SceneObject, type ShotCame
 import { sampleWebEffect, type WebEffect } from './webEffect';
 
 export interface ProjectPreview {
-  objects: Pick<SceneObject, 'id' | 'kind' | 'dimensions' | 'position' | 'rotation' | 'scale' | 'appearance' | 'geometry'>[];
+  skybox?: Project['skybox'];
+  objects: Pick<SceneObject, 'id' | 'kind' | 'dimensions' | 'position' | 'rotation' | 'scale' | 'appearance' | 'geometry' | 'modelAssetId'>[];
   poses: Record<string, Record<string, Vec3>>;
   camera?: ShotCamera;
   web?: WebEffect;
@@ -12,8 +13,10 @@ export interface ProjectPreview {
 export function projectPreview(project: Project): ProjectPreview {
   const web = sampleWebEffect(project, 0);
   return {
+    ...(project.skybox ? { skybox: project.skybox } : {}),
     objects: project.objects.filter(object => !object.hidden).map(object => ({
       id: object.id, kind: object.kind, dimensions: object.dimensions, appearance: object.appearance, geometry: object.geometry,
+      ...(object.modelAssetId ? { modelAssetId: object.modelAssetId } : {}),
       position: sample(project, 'model', 'position', 0, object.id),
       rotation: sample(project, 'model', 'rotation', 0, object.id),
       scale: sample(project, 'model', 'scale', 0, object.id),

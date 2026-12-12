@@ -67,10 +67,8 @@ try {
   await writeFile(`${directory}/ready/spider-man.ai.provenance.json`, JSON.stringify(receipts, null, 2) + '\n');
   console.log('Saved candidate animations and scene for visual review.');
   if (process.argv.includes('--publish')) {
-    await mkdir('src/core/generated', { recursive: true });
-    await writeFile('src/core/generated/spiderAnimations.json', JSON.stringify(motions) + '\n');
+    await mkdir('public/demos', { recursive: true });
     await writeFile('public/demos/spider-man.scene.json', JSON.stringify(project, null, 2) + '\n');
-    await writeFile('public/demos/spider-man.animations.json', JSON.stringify(motions, null, 2) + '\n');
     await writeFile('public/demos/spider-man.provenance.json', JSON.stringify(receipts, null, 2) + '\n');
     console.log('Published the verified generated animations to the demo files.');
   }

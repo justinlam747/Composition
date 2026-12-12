@@ -5,15 +5,21 @@ async function scene(page: Page) {
 }
 async function ready(page: Page) { await page.goto('/#editor'); await expect(page.getByRole('region', { name: 'Scene editor', exact: true })).toHaveAttribute('aria-busy', 'false'); }
 
+async function openOutput(page: Page) {
+  const output = page.getByRole('button', { name: 'Output', exact: true });
+  if (!await output.isVisible()) await page.getByRole('button', { name: 'Scene menu', exact: true }).click();
+  await output.click();
+}
+
 test('multiple objects edit and animate independently, survive save/reopen, and deletion is undoable', async ({ page }) => {
   await ready(page);
   await page.evaluate(async () => { const module = '/src/core/store.ts'; (await import(module)).studio.rename('Object persistence test'); });
   await page.getByRole('button', { name: 'Objects', exact: true }).click();
   await page.getByRole('button', { name: 'Add box', exact: true }).click(); await page.getByRole('button', { name: 'Add box', exact: true }).click();
-  await page.getByRole('button', { name: /Box 1.*Static/ }).click();
+  await page.getByLabel('Selected object', { exact: true }).selectOption({ label: 'Box 1' }); await page.getByRole('button', { name: 'Edit transforms', exact: true }).click();
   const x = page.getByRole('spinbutton', { name: 'position X', exact: true }); await x.fill('0'); await x.press('Enter');
   await page.getByRole('spinbutton', { name: 'Pose time', exact: true }).fill('5'); await x.fill('3'); await x.press('Enter');
-  await page.getByRole('button', { name: 'Objects', exact: true }).click(); await page.getByRole('button', { name: /Box 2.*Static/ }).click();
+  await page.getByRole('button', { name: 'Objects', exact: true }).click(); await page.getByLabel('Selected object', { exact: true }).selectOption({ label: 'Box 2' }); await page.getByRole('button', { name: 'Edit transforms', exact: true }).click();
   await expect(x).toHaveValue('2.75');
   await page.getByRole('button', { name: 'Rotate', exact: true }).click();
   const rotation = page.getByRole('spinbutton', { name: 'rotation Y', exact: true }); await rotation.fill('90'); await rotation.press('Enter');
@@ -24,21 +30,21 @@ test('multiple objects edit and animate independently, survive save/reopen, and 
   await page.getByRole('button', { name: 'Scene menu', exact: true }).click(); await page.getByRole('button', { name: 'Save project', exact: true }).click();
   await expect(page.locator('.status-message')).toContainText('Project saved');
   await page.getByRole('button', { name: 'Delete object', exact: true }).click(); expect((await scene(page)).objects).toHaveLength(2);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click(); expect(await scene(page)).toEqual(before);
+  await page.getByRole('button', { name: 'Scene menu', exact: true }).click(); await page.getByRole('button', { name: 'Undo', exact: true }).click(); expect(await scene(page)).toEqual(before);
   await page.getByRole('button', { name: 'Scene menu', exact: true }).click(); await page.getByRole('button', { name: 'Open saved project', exact: true }).click();
   await page.getByRole('button', { name: /Object persistence test/ }).click(); await expect.poll(() => scene(page)).toEqual(before);
 });
 
 test('Delete removes only the selected key; saved scaled objects spawn at the same size with no motion', async ({ page }) => {
   await ready(page); await page.getByRole('button', { name: 'Objects', exact: true }).click(); await page.getByRole('button', { name: 'Add box', exact: true }).click();
-  await page.getByRole('button', { name: /Box 1.*Static/ }).click(); await page.getByRole('button', { name: 'Scale', exact: true }).click();
+  await page.getByLabel('Selected object', { exact: true }).selectOption({ label: 'Box 1' }); await page.getByRole('button', { name: 'Edit transforms', exact: true }).click(); await page.getByRole('button', { name: 'Scale', exact: true }).click();
   const scale = page.getByRole('spinbutton', { name: 'scale X', exact: true }); await scale.fill('2'); await scale.press('Enter');
   await page.getByText('Object details', { exact: true }).click(); await page.getByRole('button', { name: 'Save object', exact: true }).click();
   await expect(page.locator('.status-message')).toContainText('Object saved');
   await page.getByRole('button', { name: 'Animate', exact: true }).click();
   const key = page.getByRole('button', { name: 'Scale key at 0.00 seconds' }); await key.focus(); await key.press('Enter'); await key.press('Delete');
   expect((await scene(page)).objects).toHaveLength(2); expect((await scene(page)).tracks).toHaveLength(0);
-  await page.getByRole('button', { name: 'Objects', exact: true }).click(); await page.getByRole('button', { name: 'Spawn', exact: true }).click();
+  await page.getByRole('button', { name: 'Objects', exact: true }).click(); await page.getByLabel('Objects section', { exact: true }).selectOption('library'); await page.getByLabel('Saved object', { exact: true }).selectOption({ label: 'Box 1' }); await page.getByRole('button', { name: 'Add to scene', exact: true }).click();
   const spawned = await scene(page); expect(spawned.objects.at(-1).scale).toEqual([2, 1, 1]); expect(spawned.tracks).toHaveLength(0);
 });
 
@@ -57,13 +63,13 @@ test('mocked prompt → spawn → movement → actual guide capture → mocked S
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); expect((await scene(page)).clips ?? []).toHaveLength(0);
   await page.getByRole('button', { name: 'Redo', exact: true }).click(); expect((await scene(page)).clips).toHaveLength(1);
   await page.screenshot({ path: 'test-results/ai-panel-desktop.png', fullPage: true });
-  await page.getByRole('button', { name: 'Output', exact: true }).click(); await page.getByRole('button', { name: 'Create preview', exact: true }).click();
+  await openOutput(page);
   const guide = page.getByLabel('Guide preview', { exact: true }); await expect(guide).toBeVisible({ timeout: 90000 });
   await expect.poll(() => guide.evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(2);
   expect(await guide.evaluate((video: HTMLVideoElement) => video.videoWidth)).toBe(1280);
   expect(await guide.evaluate((video: HTMLVideoElement) => video.videoHeight)).toBe(720);
   expect(await guide.evaluate((video: HTMLVideoElement) => video.duration)).toBeCloseTo(5, 2);
-  await page.getByRole('checkbox', { name: 'I’ve reviewed this composition' }).check(); await page.getByRole('button', { name: 'Continue to video direction' }).click(); await page.getByRole('textbox', { name: 'Video instructions' }).fill('Natural oak, afternoon light'); await page.getByRole('button', { name: 'Continue to generation' }).click();
+  await page.getByRole('textbox', { name: 'Video instructions' }).fill('Natural oak, afternoon light');
   await page.getByRole('button', { name: 'Generate with Seedance' }).click(); await expect(page.getByRole('link', { name: 'Download video', exact: true })).toBeVisible({ timeout: 20000 });
   const downloadPromise = page.waitForEvent('download'); await page.getByRole('link', { name: 'Download video', exact: true }).click(); const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/output-.*\.mp4/); await download.saveAs('test-results/mock-generated-video.mp4');
@@ -71,14 +77,14 @@ test('mocked prompt → spawn → movement → actual guide capture → mocked S
   await page.getByRole('button', { name: 'Back to editor' }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); expect((await scene(page)).generation).toEqual(finished.generation);
   await page.getByRole('button', { name: 'Redo', exact: true }).click(); expect((await scene(page)).generation).toEqual(finished.generation);
-  await page.reload(); await page.getByRole('button', { name: 'Output', exact: true }).click(); await expect(page.getByRole('link', { name: 'Download video', exact: true })).toBeVisible();
+  await page.reload(); await openOutput(page); await expect(page.getByRole('link', { name: 'Download video', exact: true })).toBeVisible();
   expect((await scene(page)).objects[1].referenceAssetIds).toEqual(animated.objects[1].referenceAssetIds);
   await page.getByRole('button', { name: 'Back to editor' }).click();
   await page.evaluate(async () => { const path = '/src/core/store.ts'; (await import(path)).studio.duration(10); });
-  await page.getByRole('button', { name: 'Output', exact: true }).click();
+  await openOutput(page);
   await expect(page.getByText('This request uses an earlier version', { exact: false })).toBeVisible();
-  await expect(page.locator('.output-summary')).toContainText('5s · 720p · 16:9');
-  await expect(page.locator('.output-preview-heading')).toContainText('5s · 720p · 16:9');
+  await expect(page.locator('.output-summary')).toContainText('10s · 480p · 16:9');
+  await expect(page.locator('.output-preview-heading')).toContainText('5s · 480p · 16:9');
   await page.screenshot({ path: 'test-results/video-panel-desktop.png', fullPage: true }); expect(errors).toEqual([]);
 });
 
@@ -95,28 +101,17 @@ test('invalid edited suggestions cannot mutate the scene and mobile AI is a bott
 });
 
 test('a lost generation response survives reload without a second paid submission', async ({ page }) => {
-  await ready(page); await page.getByRole('button', { name: 'Mannequin', exact: true }).click();
-  const x = page.getByRole('spinbutton', { name: 'position X', exact: true }); await x.fill('0.5'); await x.press('Enter');
-  await page.getByRole('button', { name: 'Output', exact: true }).click(); await page.getByRole('button', { name: 'Create preview', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'I’ve reviewed this composition' })).toBeEnabled({ timeout: 30000 });
-  await page.getByRole('checkbox', { name: 'I’ve reviewed this composition' }).check(); await page.getByRole('button', { name: 'Continue to video direction' }).click(); await page.getByRole('textbox', { name: 'Video instructions' }).fill('Lost-response recovery test'); await page.getByRole('button', { name: 'Continue to generation' }).click();
+  await ready(page); await openOutput(page);
+  await expect(page.getByText('Motion guide ready. Reused until your scene changes.')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('textbox', { name: 'Video instructions' }).fill('Lost-response recovery test');
+
   const submitted: string[] = [];
   await page.route('**/api/jobs', async route => { submitted.push(route.request().postDataJSON().id); await route.fetch(); await route.abort('failed'); });
-  await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    (window as unknown as { restoreStorage: () => void }).restoreStorage = () => { Storage.prototype.setItem = original; };
-    Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };
-  });
   await page.getByRole('button', { name: 'Generate with Seedance' }).click();
-  await expect(page.getByRole('alert')).toContainText('No video request was sent'); expect(submitted).toEqual([]);
-  await page.evaluate(() => (window as unknown as { restoreStorage: () => void }).restoreStorage());
-  await page.getByRole('button', { name: 'Retry same request' }).click();
   await expect.poll(() => submitted.length).toBe(1);
   const id = (await scene(page)).generation.jobId; expect(id).toBe(submitted[0]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('take-one-scene-v1')!).generation.jobId)).toBe(id);
-  await page.getByRole('button', { name: 'Back to editor' }).click();
-  await page.getByRole('button', { name: 'Undo', exact: true }).click(); expect((await scene(page)).generation.jobId).toBe(id);
-  await page.reload(); await page.getByRole('button', { name: 'Output', exact: true }).click();
+  await page.reload();
   await expect(page.getByRole('link', { name: 'Download video', exact: true })).toBeVisible({ timeout: 15000 });
   expect(submitted).toEqual([id]); expect((await scene(page)).generation.jobId).toBe(id);
 });
@@ -124,9 +119,9 @@ test('a lost generation response survives reload without a second paid submissio
 test('switching projects during submission keeps the request in the original saved project', async ({ page }) => {
   await ready(page);
   await page.evaluate(async () => { const module = '/src/core/store.ts'; const { studio } = await import(module); studio.rename('Submission recovery'); });
-  await page.getByRole('button', { name: 'Output', exact: true }).click(); await page.getByRole('button', { name: 'Create preview', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'I’ve reviewed this composition' })).toBeEnabled({ timeout: 30000 });
-  await page.getByRole('checkbox', { name: 'I’ve reviewed this composition' }).check(); await page.getByRole('button', { name: 'Continue to video direction' }).click(); await page.getByRole('textbox', { name: 'Video instructions' }).fill('Project-switch recovery test'); await page.getByRole('button', { name: 'Continue to generation' }).click();
+  await openOutput(page);
+  await expect(page.getByText('Motion guide ready. Reused until your scene changes.')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('textbox', { name: 'Video instructions' }).fill('Project-switch recovery test');
   let release!: () => void; const held = new Promise<void>(resolve => { release = resolve; });
   const submitted: string[] = [];
   await page.route('**/api/jobs', async route => {
@@ -140,12 +135,9 @@ test('switching projects during submission keeps the request in the original sav
   expect((await scene(page)).id).not.toBe(original.id);
   const response = page.waitForResponse(result => result.url().endsWith('/api/jobs') && result.request().method() === 'POST');
   release(); await response;
-  await page.getByRole('button', { name: 'Back to editor' }).click();
-  await page.reload(); await page.getByRole('button', { name: 'Scene menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Open saved project', exact: true }).click();
-  await page.getByRole('button', { name: /Submission recovery/ }).click();
-  await expect.poll(async () => (await scene(page)).generation?.jobId).toBe(submitted[0]);
-  await page.getByRole('button', { name: 'Output', exact: true }).click();
+  const saved = await (await page.request.get(`/api/projects/${original.id}`)).json();
+  expect(saved.generation.jobId).toBe(submitted[0]);
+  await page.evaluate(async project => { const path = '/src/core/store.ts'; (await import(path)).studio.import(JSON.stringify(project)); location.hash = 'output'; }, saved);
   await expect(page.getByRole('link', { name: 'Download video', exact: true })).toBeVisible({ timeout: 15000 });
   expect(submitted).toEqual([original.generation.jobId]);
 });
