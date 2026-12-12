@@ -17,7 +17,7 @@ export interface EditorState {
   showRig: boolean; showGrid: boolean; selectionActive: boolean; camera: 'orbit' | 'shot'; frameRequest: number;
   status: string; undoCount: number; redoCount: number;
   selectedClip: string | null; editingClip: string | null;
-  phoneControl: boolean; walkthrough: boolean;
+  phoneControl: boolean;
   directorPlacement: Vec3 | null; directorPreviewPlacement: Vec3 | null; directorPicking: boolean;
   timelineMode: 'keys' | 'velocity' | 'value'; selectedVelocityKey: string | null;
   positionMode: 'global' | 'keyframe';
@@ -29,14 +29,13 @@ let state: EditorState = {
   project: restoredProject, preview: null, exporting: false, objectId: primaryTarget(restoredProject), time: 0, playing: false, loop: true, selected: 'model', channel: 'position', selectedKey: null,
   mode: 'translate', space: 'world', showRig: false, showGrid: true, selectionActive: false, camera: 'orbit', frameRequest: 0,
   status: 'Ready. Start with a pose, or enable Demo mode for cached Director commands.', undoCount: 0, redoCount: 0,
-  selectedClip: null, editingClip: null, phoneControl: false, walkthrough: false,
+  selectedClip: null, editingClip: null, phoneControl: false,
   directorPlacement: null, directorPreviewPlacement: null, directorPicking: false,
   timelineMode: 'keys', selectedVelocityKey: null,
   positionMode: 'global',
 };
 const listeners = new Set<() => void>();
 const past: Project[] = [], future: Project[] = [];
-let directorStage: { id: string; signature: string; project: Project } | undefined;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let transaction: Project | null = null;
 function emit(patch: Partial<EditorState>) {
@@ -118,24 +117,6 @@ function tryClipEdit(operation: () => Project, message: string) {
   catch (error) { emit({ status: (error as Error).message }); return false; }
 }
 export const studio = {
-  previewDirector: (id: string, project: Project) => {
-    const signature = sceneSignature(state.project);
-    if (directorStage?.id !== id || directorStage.signature !== signature) directorStage = { id, signature, project };
-    emit({ preview: directorStage.project });
-  },
-  clearDirectorStage: () => { directorStage = undefined; },
-  updateDirectorStage: (patch: { environment?: Project['environment']; objectId?: string; position?: Vec3; rotation?: Vec3; scale?: Vec3 }) => {
-    if (!directorStage || state.preview !== directorStage.project || state.exporting || state.phoneControl || state.walkthrough) return;
-    const { environment, objectId, ...transforms } = patch;
-    const changed = objectId ? prepareDirectorActions(state.preview, [{ kind: 'update_object', objectId, ...transforms }]).project : state.preview;
-    const project = validateProject({ ...changed, ...(environment ? { environment } : {}) });
-    directorStage = { ...directorStage, project }; emit({ preview: project });
-  },
-  setEnvironment: (environment: Project['environment']) => {
-    if (state.exporting || state.phoneControl || state.preview || state.walkthrough) throw new Error('Finish capture, preview or walkthrough before changing the environment.');
-    const project = { ...state.project }; if (environment) project.environment = environment; else delete project.environment;
-    commit(validateProject(project), environment ? 'Environment updated.' : 'Environment removed.');
-  },
   setSkybox: (skybox: Project['skybox']) => {
     if (state.exporting) throw new Error('Wait for capture to finish before changing the skybox.');
     const project = { ...state.project }; if (skybox) project.skybox = skybox; else delete project.skybox;
@@ -144,15 +125,12 @@ export const studio = {
   get: () => state,
   subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
   patch: emit,
-  directorBusy: () => !!transaction || state.exporting || state.phoneControl || state.walkthrough,
+  directorBusy: () => !!transaction || state.exporting || state.phoneControl,
   applyDirector: (execution: DirectorExecution) => {
     if (execution.status !== 'ready' || execution.proposal.status !== 'approved') throw new Error('Approve the current proposal before applying it.');
-    if (studio.directorBusy()) throw new Error('Finish the current drag, capture, phone control or walkthrough before applying.');
+    if (studio.directorBusy()) throw new Error('Finish the current drag, capture or phone control before applying.');
     if (execution.proposal.baseSignature !== sceneSignature(state.project)) throw new Error('The scene changed. Refresh the director proposal before applying.');
-    const prepared = prepareDirectorActions(state.project, execution.proposal.actions, execution.animations, false, execution.generatedObjects);
-    const placement = prepared.placement;
-    const project = execution.proposal.actions.some(action => action.kind === 'generate_environment') && directorStage?.id === execution.id && directorStage.signature === sceneSignature(state.project) ? directorStage.project : prepared.project;
-    directorStage = undefined;
+    const { project, placement } = prepareDirectorActions(state.project, execution.proposal.actions, execution.animations, false, execution.generatedObjects);
     if (execution.proposal.actions.some(action => action.kind !== 'set_placement')) commit(project, 'Director changes applied. Undo is available.');
     if (placement) emit({ directorPlacement: placement, directorPicking: false, preview: null, status: 'Placement point set by Director.' });
     const created = [...execution.proposal.actions].reverse().find(a => a.kind === 'generate_character' || a.kind === 'generate_object')
@@ -170,10 +148,10 @@ export const studio = {
   },
   openProject: (input: Project) => {
     const project = validateProject(input);
-    directorStage = undefined; past.length = 0; future.length = 0; transaction = null; hasDraft = true;
+    past.length = 0; future.length = 0; transaction = null; hasDraft = true;
     emit({ project, preview: null, playing: false, time: 0, objectId: primaryTarget(project), selected: 'model',
       channel: 'position', mode: 'translate', space: 'world', selectedKey: null, selectedClip: null, editingClip: null, positionMode: 'global',
-      selectionActive: false, camera: 'orbit', walkthrough: false, undoCount: 0, redoCount: 0, directorPlacement: null, directorPicking: false, status: 'Project opened.' });
+      selectionActive: false, camera: 'orbit', undoCount: 0, redoCount: 0, directorPlacement: null, directorPicking: false, status: 'Project opened.' });
     emit({ timelineMode: 'keys', selectedVelocityKey: null });
     flushPersistence();
   },

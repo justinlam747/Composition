@@ -5,7 +5,6 @@ import { HUMANOID_DIMENSIONS, toQuaternion } from '../core/project';
 import { createMannequin, type Mannequin } from './mannequin';
 import { SHOT_ASPECT, SHOT_FOV } from './shotCamera';
 import { createWebLine } from './webLine';
-import { createEnvironmentController } from './environment';
 import { createSkyboxController } from './skybox';
 
 function createPreviewRenderer() {
@@ -26,14 +25,12 @@ function createPreviewRenderer() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ color: '#e6e4df', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -.015; ground.receiveShadow = true; scene.add(ground);
   const skybox = createSkyboxController(scene, ground);
-  const environment = createEnvironmentController(scene, ground);
   let props: ReturnType<typeof createProp>[] = [];
   const mannequins = new Map<string, Mannequin>();
 
   return {
     async capture(preview: ProjectPreview) {
-      await skybox.ready(preview.environment ? undefined : preview.skybox);
-      await environment.ready(preview.environment);
+      await skybox.ready(preview.skybox);
       props.forEach(prop => prop.dispose()); props = [];
       content.clear();
       const humanoidIds = new Set(preview.objects.filter(object => object.kind === 'humanoid').map(object => object.id));
@@ -75,12 +72,11 @@ function createPreviewRenderer() {
         camera.far = Math.max(500, distance + radius * 2);
       }
       camera.updateProjectionMatrix();
-      await environment.prepare(renderer, camera);
-      environment.render(renderer, camera);
+      renderer.render(scene, camera);
       return renderer.domElement.toDataURL('image/jpeg', .85);
     },
     dispose() {
-      void environment.dispose().then(() => { renderer.dispose(); renderer.forceContextLoss(); }); skybox.dispose();
+      skybox.dispose(); renderer.dispose(); renderer.forceContextLoss();
       mannequins.forEach(mannequin => mannequin.dispose()); webLine.dispose(); props.forEach(prop => prop.dispose()); ground.geometry.dispose(); ground.material.dispose();
       light.shadow.map?.dispose();
     },

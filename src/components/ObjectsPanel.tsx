@@ -1,7 +1,7 @@
-import EnvironmentPanel from './EnvironmentPanel';
+import SavedSetsPanel from './SavedSetsPanel';
 import { useEffect, useState } from 'react';
-import { Box, Camera, Image, Move3D, Plus, Rotate3D, Save, Trash2, X } from 'lucide-react';
-import { api, assetUrl, type SavedObject } from '../core/api';
+import { Box, Camera, Move3D, Plus, Rotate3D, Save, Trash2, X } from 'lucide-react';
+import { api, type SavedObject } from '../core/api';
 import { studio, useStudio } from '../core/store';
 import { CAMERA_ID, hasPrimaryCharacter, sample, type Vec3 } from '../core/project';
 import { objectFromSpec } from '../core/proposals';
@@ -29,7 +29,6 @@ export default function ObjectsPanel({ onClose }: { onClose: () => void }) {
   const blocked = s.exporting || s.phoneControl || !!s.preview;
   const full = s.project.objects.length >= 32;
   const previewModel = section === 'scene' ? object : section === 'library' ? saved?.object : undefined;
-  const environmentPreview = (s.preview ?? s.project).environment;
   const animated = s.project.tracks.some(track => track.objectId === s.objectId) || s.project.clips?.some(clip => clip.objectId === s.objectId);
   function changeSection(value: Section) {
     setSection(value); setVisited(items => items.includes(value) ? items : [...items, value]); setError('');
@@ -47,13 +46,12 @@ export default function ObjectsPanel({ onClose }: { onClose: () => void }) {
   }
   return <aside className="assistant-panel objects-panel" aria-label="Scene objects" inert={s.phoneControl}>
     <div className="panel-heading"><h2>Objects</h2><button className="icon-button" aria-label="Close objects panel" onClick={onClose}><X size={18} /></button></div>
-    <section className="objects-preview" aria-label="Object preview">
+    <section hidden={section === 'environment'} className="objects-preview" aria-label="Object preview">
       <div className="objects-preview-heading"><span>Preview</span><Rotate3D size={14} aria-label="Drag a model to orbit" /></div>
       <div className="objects-preview-content" ref={setPreviewTarget}>
         {previewModel && <ObjectModelPreview model={{ ...previewModel, dimensions: previewModel.dimensions.map((value, axis) => value * (previewModel.scale?.[axis] ?? 1)) as Vec3 }} />}
         {section === 'scene' && !object && <div className="objects-preview-empty">{camera ? <Camera size={28} /> : <Box size={28} />}<span>{camera ? 'Camera · 16:9' : 'Select or add an object'}</span></div>}
         {section === 'library' && !saved && <div className="objects-preview-empty"><Box size={28} /><span>Your saved objects appear here</span></div>}
-        {section === 'environment' && (environmentPreview?.thumbnailAssetId ? <img className="environment-preview-image" src={assetUrl(environmentPreview.thumbnailAssetId)} alt={environmentPreview.name} /> : <div className="objects-preview-empty"><Image size={28} /><span>{s.project.skybox ? 'View your panorama in the scene' : 'Your environment preview appears here'}</span></div>)}
       </div>
     </section>
     <label className="field-label objects-section-select"><span className="sr-only">Objects section</span><select aria-label="Objects section" value={section} onChange={event => changeSection(event.target.value as Section)}>{Object.entries(sections).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -79,7 +77,7 @@ export default function ObjectsPanel({ onClose }: { onClose: () => void }) {
       </section>}
       {visited.includes('object') && <div hidden={section !== 'object'}><ObjectGenerationPanel key={s.project.id} previewTarget={section === 'object' ? previewTarget : null} /></div>}
       {visited.includes('character') && <div hidden={section !== 'character'}><CharacterGenerationPanel key={`character-${s.project.id}`} previewTarget={section === 'character' ? previewTarget : null} /></div>}
-      {visited.includes('environment') && <div hidden={section !== 'environment'}><EnvironmentPanel key={s.project.id} /><SkyboxPanel /></div>}
+      {visited.includes('environment') && <div hidden={section !== 'environment'}><SkyboxPanel /><SavedSetsPanel key={s.project.id} /></div>}
       {error && <p role="alert" className="inline-error">{error}</p>}
     </div>
   </aside>;

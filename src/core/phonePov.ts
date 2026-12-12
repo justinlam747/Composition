@@ -28,20 +28,6 @@ export interface PovSample extends MotionSample {
 // The humanoid faces +Z; ARKit and Three.js cameras look along -Z.
 const cameraBasis = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 
-function anchorEyeOffset(anchor: PovAnchor): Vector3 {
-  return new Vector3(...(anchor.eyeOffset ?? [0, 1.72, .08]))
-    .multiply(new Vector3(...(anchor.scale ?? [1, 1, 1]))).applyQuaternion(toQuaternion(anchor.rotation));
-}
-
-/** Shared eye position and gaze for phone POV and desktop walkthroughs. */
-export function povAnchorView(anchor: PovAnchor): Pick<MotionSample, 'position' | 'quaternion'> {
-  return {
-    position: anchorEyeOffset(anchor).add(new Vector3(...anchor.position)).toArray() as Vec3,
-    quaternion: toQuaternion(anchor.rotation).multiply(toQuaternion(anchor.parentRotation ?? [0, 0, 0]))
-      .multiply(toQuaternion(anchor.headRotation ?? [0, 0, 0])).multiply(cameraBasis).toArray(),
-  };
-}
-
 function heading(rotation: Quaternion): number {
   const forward = new Vector3(0, 0, -1).applyQuaternion(rotation);
   forward.y = 0;
@@ -59,7 +45,7 @@ export function alignPhonePov(origin: PhonePose, anchor: PovAnchor, translationS
   if (!translationScaleSchema.safeParse(translationScale).success) throw new Error('Movement sensitivity must be between 1× and 10×.');
   const body = toQuaternion(anchor.rotation);
   const parent = toQuaternion(anchor.parentRotation ?? [0, 0, 0]);
-  const initialView = new Quaternion(...povAnchorView(anchor).quaternion);
+  const initialView = body.clone().multiply(parent).multiply(toQuaternion(anchor.headRotation ?? [0, 0, 0])).multiply(cameraBasis);
   const phone = new Quaternion(...origin.quaternion).normalize();
   const gazeAlignment = initialView.clone().multiply(phone.clone().invert());
   // Translation uses gravity-aligned yaw only, so tilting the phone never tilts the floor.
@@ -68,7 +54,7 @@ export function alignPhonePov(origin: PhonePose, anchor: PovAnchor, translationS
   const movementAlignment = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), movementYaw);
   const headFrameInverse = body.clone().multiply(parent).invert();
   const start = new Vector3(...origin.position), base = new Vector3(...anchor.position);
-  const eye = anchorEyeOffset(anchor);
+  const eye = new Vector3(...(anchor.eyeOffset ?? [0, 1.72, .08])).multiply(new Vector3(...(anchor.scale ?? [1, 1, 1]))).applyQuaternion(body);
 
   return pose => {
     if (pose.tracking !== 'normal') return null;

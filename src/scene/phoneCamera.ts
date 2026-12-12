@@ -201,7 +201,7 @@ export const phoneCamera = {
     } catch (error) { if (current === revision) update({ message: (error as Error).message }); }
   },
   async align() {
-    if (document.hidden || studio.get().walkthrough || studio.get().exporting || studio.get().preview || take || !latest || latest.tracking !== 'normal' || performance.now() - receivedAt > 500) return;
+    if (document.hidden || studio.get().exporting || studio.get().preview || take || !latest || latest.tracking !== 'normal' || performance.now() - receivedAt > 500) return;
     const current = revision;
     const mode = state.mode, targetId = state.targetId;
     let preparedAnchor: PovAnchor | undefined;
@@ -211,7 +211,7 @@ export const phoneCamera = {
       catch (error) { if (current === revision && mode === state.mode && targetId === state.targetId) update({ message: (error as Error).message }); return; }
     } else await changeCameraView('shot');
     if (document.hidden || current !== revision || !latest || latest.tracking !== 'normal' || performance.now() - receivedAt > 500) return;
-    const s = studio.get(); if (s.walkthrough || s.exporting || s.preview || mode !== state.mode || targetId !== state.targetId || take) return;
+    const s = studio.get(); if (s.exporting || s.preview || mode !== state.mode || targetId !== state.targetId || take) return;
     if (mode === 'pov') {
       if (!preparedAnchor || !s.project.objects.some(object => object.id === targetId && object.kind === 'humanoid' && !object.hidden)) return;
       anchor = preparedAnchor;

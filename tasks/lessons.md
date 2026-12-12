@@ -2,9 +2,9 @@
 
 ## Reference-driven Director tasks - 2026-10-02
 
-- Pass labeled reference assets as actual image bytes to the interpreting model and route the selected asset ID into the generation task. An ID mentioned in prose does not establish visual conditioning. Assert both Gemini's image parts and World Labs' submitted image payload, including the absence of invented text for an image-only request. See `server/providers.ts`, `server/directorReferences.ts`, and `tests/director-references.test.ts`.
+- Send labeled reference images to Gemini separately from the editor screenshot. Verify that the selected asset ID reaches mesh generation directly. See `server/providers.ts`, `server/directorReferences.ts` and `tests/director-references.test.ts`.
 - Capture reference selection at the original user turn, before asynchronous voice tool calls or WebSocket acknowledgements. Correlate typed voice requests with a client request ID, retain the actual utterance rather than a model rewrite, and test replacing attachments before the delayed tool arrives. See `src/core/directorSession.ts` and `tests/director-reference-session.test.ts`.
-- Retained attachments provide context, not blanket authorization to condition every new asset or redesign a scene. Enforce plain reference-following environment scope server-side, preserve explicit modifications in the user's words, and leave separately requested text-described props unbound unless a source is explicitly selected. Test an environment reference alongside a new foreground prop. See `server/directorReferences.ts` and `tests/director-references.test.ts`.
+- Retained attachments give Director context. Leave text-only props unbound unless the request selects an image, and ask which image to use when several could apply. See `server/directorReferences.ts` and `tests/director-references.test.ts`.
 
 ## Composition workflow and video generation - 2026-09-19
 
@@ -202,26 +202,13 @@ No `CLAUDE.md` was found in the workspace or its ancestors during this review, s
 
 - A successful plain-text model probe does not validate the application's structured-output request. Isolate schema changes against the same full request: Director's nested numeric `prefixItems` tuples produced HTTP 400, while fixed-length numeric arrays succeeded. Adapt those vectors at the provider boundary and retain strict local tuple, coordinate and floor-placement validation. Assert both the transmitted schema and rejected invalid commands; distinguish malformed-request errors from access, quota and availability failures. See `server/directorSchema.ts`, `server/providers.ts`, and `tests/director-provider.test.ts`.
 
-## Gaussian filming sets - 2026-09-30
+## Saved sets and Director previews - 2026-09-30
 
-- Spark's GPU state belongs to a specific WebGL renderer. Give editor, thumbnail and capture renderers separate Spark instances, prepare each capture before reading pixels, and wait for asynchronous sorting/readback before disposing its render targets. Verify rendered pixels in the actual capture paths, not just successful SPZ loading. See `src/scene/environment.ts` and `tests/browser/environments.spec.ts`.
-- A refreshed Director execution can report `ready` while retaining only some generated assets. Check every generation action's required output before offering application or automatic approval; an environment result does not establish that its accompanying props are complete. See `directorAssetsReady` in `src/core/director.ts` and `tests/environments.test.ts`.
-- Checkpoint each downloaded world asset immediately. If a later collider or thumbnail download fails, retry from the persisted asset IDs so the successful SPZ download and paid world operation are reused. Test a failure after the splat has already been saved. See `server/environments.ts` and `tests/environments.test.ts`.
-- Removing animation from a reusable set must first preserve the sampled joint pose as well as object and camera transforms. Bake the template's time-zero pose into static object data before assigning fresh IDs and clearing tracks; verify it remains posed at later times in independently created shots. See `src/core/sets.ts` and `tests/environments.test.ts`.
-
-## Gaussian preview performance - 2026-09-30
-
-- Measure the drawing buffer on high-DPI displays before reducing splat detail. The environment editor's ratio-1 cap improved moving-camera intervals while retaining all splats and antialiasing. Scope preview quality changes to the editor renderer, and test both restoration after environment removal and decoded export dimensions. See `src/scene/Viewport.tsx`, `tests/browser/environments.spec.ts`, and `docs/experiments/splat-performance.md`.
-- Separate cached downloads, decoded scene data, CPU submission time, and completed rendering when evaluating performance. Retaining compressed SPZ bytes did not remove decode or LoD construction costs, and requestAnimationFrame intervals do not measure GPU execution time. Run rendering variants serially with warmup and reversed order, then confirm the chosen setting in the real editor. See `scripts/benchmarks/` and `docs/experiments/splat-performance.md`.
+- A refreshed Director execution can report `ready` with only some generated assets. Check every generation action's required output before offering preview. See `directorAssetsReady` in `src/core/director.ts` and `tests/director-references.test.ts`.
+- Bake the first-frame joint pose and object and camera transforms into a reusable set before assigning fresh IDs and clearing tracks. Verify that independently created shots retain the pose at later times. See `src/core/sets.ts` and `tests/skybox.test.ts`.
 
 ## ARKit character POV - 2026-10-10
 
 - Keep phone pose transport independent of its character or camera binding. Character gaze needs the full orientation and the rig's ancestor rotations, while floor movement needs a gravity-aligned yaw mapping; account for camera -Z versus humanoid +Z. Preserve that original movement yaw when rebasing pause or sensitivity, so looking around does not change walking axes. See `src/core/phonePov.ts`, `src/scene/phoneCamera.ts`, and `tests/phone-pov.test.ts`.
-- Two cameras sharing one WebGL renderer still need separate Spark sorting state. Key that state by renderer and camera, reuse stable camera objects across capture preparation and rendering, and release every view with its renderer. Verify both views and repeated captures, rather than only loading the environment. See `src/scene/environment.ts`, `src/scene/Viewport.tsx`, and `tests/environment-views.test.ts`.
 - Preserving raw animation around an inserted take requires sampled holds and interpolation even in spans containing no keys. Stop conversion at the earliest existing clip so shadowed raw keys do not revive or overlap it. Verify sparse keys, one-frame spans, and existing clips through saved-project replay. See `src/core/clips.ts` and `tests/clips.test.ts`.
 - Synthetic pose tests establish transport, calibration and replay behavior, not native build success or physical tracking quality. Keep iPhone acceptance explicit for drift, backward and sideways movement while looking elsewhere, pause/recenter, interruptions and preview latency. See `docs/phone-camera.md` and `tests/browser/phone-pov.spec.ts`.
-
-## Desktop Gaussian walkthrough - 2026-10-10
-
-- Give temporary exploration its own transient camera and verify the displayed navigation canvas together with unchanged authoring state. A moving pose does not prove splats render, and a separate capture camera can hide a broken navigation view. Compare the project, persisted draft, film-camera mode and undo/redo before walking, during authoring-shortcut attempts, and after exit, blur and editor suspension. See `src/scene/Viewport.tsx` and `tests/browser/walkthrough.spec.ts`.
-- Cancel pending navigation setup as well as an active session when focus is lost, the tab is hidden, or the editor becomes inactive. Invalidate a session revision and recheck it after environment and character loads so a late completion cannot restart walking. Clear held keys and release pointer capture on the same exit path. See `src/scene/Viewport.tsx` and `src/scene/walkthrough.ts`.

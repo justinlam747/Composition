@@ -1,7 +1,6 @@
 import { humanoidAppearanceSchema, type HumanoidAppearance } from './humanoidAppearance';
 import { VIDEO_MODELS, DEFAULT_VIDEO_MODEL, type VideoModelId, type VideoResolution } from './videoModels';
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
-import { environmentSchema, type Environment } from './environment';
 import type { Skybox } from './skybox';
 import { validateVelocityKeys, velocitySceneTime, velocityTime, type VelocityKey, type VelocityTrack, type VelocityWindow } from './velocity';
 import { validateValueHandles, valueProgress, type Axis, type ValueHandles } from './valueGraph';
@@ -52,7 +51,6 @@ export interface Generation {
 }
 export interface ShotCamera { position: Vec3; rotation: Vec3 }
 export interface Project {
-  environment?: Environment;
   skybox?: Skybox;
   version: 2;
   id: string;
@@ -310,7 +308,8 @@ export function validateProject(input: unknown): Project {
     !Number.isFinite(p.duration) || p.duration < 2 || p.duration > 10 || typeof p.demo !== 'boolean' ||
     !Array.isArray(p.objects) || p.objects.length > 32 || !Array.isArray(p.tracks) || p.tracks.length > 115) throw new Error('This file is not a compatible composition scene.');
   if (p.camera !== undefined && (!p.camera || !validVec(p.camera.position) || !validVec(p.camera.rotation))) throw new Error('Invalid camera pose.');
-  if (p.environment !== undefined) p.environment = environmentSchema.parse(p.environment);
+  // Older projects may still reference retired Gaussian scenery. Keep the editable scene and skybox.
+  if ('environment' in p) delete p.environment;
   if (p.skybox !== undefined) {
     const s = p.skybox;
     if (!s || !validId(s.assetId) || typeof s.name !== 'string' || !s.name.trim() || s.name.length > 255 ||

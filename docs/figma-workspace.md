@@ -44,8 +44,8 @@ Open [F00 · Screen index](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?n
 | [F15](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=20-324) | Generated Object |
 | [F16](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=21-324) | Character Generation |
 | [F17](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=22-324) | Saved Objects |
-| [F18](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=23-324) | Environment |
-| [F19](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=24-324) | Walk Environment |
+| [F18](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=23-324) | Environment (now skyboxes and saved sets) |
+| [F19](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=24-324) | Walk Environment (archived) |
 | [F20](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=25-324) | Regenerate Object |
 | [F21](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=26-324) | Regenerate Motion |
 | [F22](https://www.figma.com/design/8QbkXPXUt8ZqyrL9S7GwLe?node-id=27-324) | Director |

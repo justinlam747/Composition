@@ -410,13 +410,13 @@
       "route": "#editor",
       "sourceFiles": [
         "src/components/ObjectsPanel.tsx",
-        "src/components/EnvironmentPanel.tsx",
+        "src/components/SavedSetsPanel.tsx",
         "src/components/SkyboxPanel.tsx",
         "src/components/objects.css"
       ],
-      "stateRecipe": "Use real Director composer: A furnished workshop with an editable workbench; Generate set -> Apply against mock API; open Objects -> Environment, expand Edit transforms, name and Save current set as Workshop filming set; show saved set.",
+      "stateRecipe": "Open Objects → Environment. Import a panorama and save the current set.",
       "fixtureLimitations": [
-        "World Labs mock is tests/fixtures/environment.ts blue Gaussian wall. Foreground workbench and camera are real procedural/editor objects. No paid environment result; skybox controls retain their ordinary empty state."
+        "The captured frame predates the removal of scenery generation and alignment controls."
       ],
       "status": "captured",
       "editableRepresentation": "Native captured layers",
@@ -431,13 +431,11 @@
       "route": "#editor",
       "sourceFiles": [
         "src/scene/Viewport.tsx",
-        "src/scene/walkthrough.ts",
-        "src/components/EnvironmentPanel.tsx",
         "src/styles.css"
       ],
-      "stateRecipe": "Prepare the same mock filming set as environment, then click Walk environment; wait for real walkthrough-controls overlay; remain stationary.",
+      "stateRecipe": "Archived frame. The desktop exploration mode has been removed.",
       "fixtureLimitations": [
-        "Walkthrough is over the blue Gaussian fixture, not a generated workshop or physical collision simulation."
+        "This screen is no longer available in the editor."
       ],
       "status": "captured",
       "editableRepresentation": "Native captured layers",

@@ -3,7 +3,6 @@ import ProgressStatus from './ProgressStatus';
 import type { DirectorSession } from '../core/directorSession';
 
 const stages = {
-  environment: 'Generating the filming environment',
   'object-concept': 'Generating the object image',
   'object-mesh': 'Building the 3D object',
   character: 'Generating the character',

@@ -8,7 +8,7 @@ import { createApp } from '../server/app';
 import { mockProviders, referencePng } from './fixtures/providers';
 import { panoramaExr, panoramaHdr, panoramaPng } from './fixtures/skybox';
 import { inspectSkybox, skyboxDimensions, type Skybox } from '../src/core/skybox';
-import { makeProject, parseProject, validateProject } from '../src/core/project';
+import { makeProject, parseProject, sample, validateProject } from '../src/core/project';
 import { projectPreview } from '../src/core/projectPreview';
 import { sceneSignature } from '../src/core/proposals';
 
@@ -47,6 +47,35 @@ describe('skybox uploads', () => {
     expect((await request(context.app).get(`/api/projects/${project.id}`)).body.skybox).toEqual(project.skybox);
     const file = await request(context.app).get(`/api/assets/${uploaded.body.id}/file`).expect(200);
     expect(file.headers['content-type']).toContain(uploaded.body.mimeType);
+  });
+  it('drops retired scenery when opening or saving a scene without its old assets', async () => {
+    const asset = await context.store.asset(panoramaPng(), 'image/png', 'skybox');
+    const project = { ...makeProject(), skybox: { ...settings, assetId: asset.id } };
+    const legacy = { ...project, environment: { assetId: 'missing', colliderAssetId: 'missing-collider' } };
+    expect(parseProject(JSON.stringify(legacy))).toEqual(project);
+    expect(sceneSignature(legacy)).toEqual(sceneSignature(project));
+    await request(context.app).put(`/api/projects/${project.id}`).send(legacy).expect(200);
+    expect((await request(context.app).get(`/api/projects/${project.id}`).expect(200)).body).toEqual(project);
+  });
+  it('creates independent shots with the same skybox and first-frame poses from a saved set', async () => {
+    const { app, store } = context;
+    const asset = await store.asset(panoramaPng(), 'image/png', 'skybox');
+    const project = { ...makeProject(), skybox: { ...settings, assetId: asset.id } };
+    project.tracks.push({ objectId: project.objects[0].id, target: 'model', channel: 'position', keys: [{ id: 'key', time: 0, value: [3, 0, 0], ease: 'linear' }] });
+    project.tracks.push({ objectId: project.objects[0].id, target: 'thigh.L', channel: 'rotation', keys: [{ id: 'pose-key', time: 0, value: [-90, 0, 0], ease: 'linear' }] });
+    const saved = await request(app).post('/api/sets').send({ name: 'Workshop', project }).expect(201);
+    const shot = () => request(app).post(`/api/sets/${saved.body.id}/shots`).send({}).expect(201);
+    const a = (await shot()).body, b = (await shot()).body;
+    expect(a.id).not.toBe(b.id);
+    expect(a.objects[0].id).not.toBe(b.objects[0].id);
+    expect(a.objects[0].position).toEqual([3, 0, 0]);
+    expect(a.tracks).toEqual([]);
+    expect(sample(a, 'thigh.L', 'rotation', 0, a.objects[0].id)).toEqual([-90, 0, 0]);
+    expect(sample(b, 'thigh.L', 'rotation', 3, b.objects[0].id)).toEqual([-90, 0, 0]);
+    expect(a.skybox.assetId).toBe(asset.id);
+    expect(b.skybox).toEqual(project.skybox);
+    expect(a.generation).toBeUndefined();
+    expect(a.clips).toBeUndefined();
   });
   it('rejects wrong roles, corrupt pixels, bad dimensions, and missing assets', async () => {
     const truncatedHdr = Buffer.from('#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 8\n');

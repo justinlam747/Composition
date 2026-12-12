@@ -7,13 +7,11 @@ test('keeps YOLO beside the chatbox and secondary options collapsed', async ({ p
   const composer = page.locator('.director-composer');
   await expect(composer.getByRole('checkbox', { name: 'YOLO mode' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Director target object' })).toBeHidden();
-  await expect(page.getByLabel('Director environment quality')).toBeHidden();
   await composer.getByRole('checkbox', { name: 'YOLO mode' }).check();
   await expect(page.getByRole('log')).toContainText('apply it directly');
   await page.screenshot({ path: info.outputPath('director-compact-desktop.png') });
   await page.getByText('Options', { exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Director target object' })).toBeVisible();
-  await expect(page.getByLabel('Director environment quality')).toBeVisible();
   await page.getByLabel('Message director').fill('Add a prop here');
   await page.getByRole('button', { name: 'Pick placement point', exact: true }).click();
   await expect(page.getByLabel('Message director')).toHaveValue('Add a prop here');

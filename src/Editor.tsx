@@ -35,13 +35,11 @@ export default function Editor({ onHome, onOutput, active = true }: { onHome: ()
     finally { setSaving(false); setMenu(false); }
   }
   function toggleSide(panel: typeof sidePanel) {
-    const keepEnvironmentPreview = s.preview?.environment && (sidePanel === 'director' && panel === 'objects' || sidePanel === 'objects' && panel === 'director');
     setSidePanel(current => current === panel ? null : panel);
-    studio.patch({ ...(keepEnvironmentPreview ? {} : { preview: null }), playing: false }); setMenu(false);
+    studio.patch({ preview: null, playing: false }); setMenu(false);
   }
   const selectedObject = hasTarget(s.project, s.objectId);
   const [menu, setMenu] = useState(false);
-  useEffect(() => { if (s.walkthrough) { setSidePanel(null); setMenu(false); } }, [s.walkthrough]);
   const [help, setHelp] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [notice, setNotice] = useState('');
@@ -71,7 +69,7 @@ export default function Editor({ onHome, onOutput, active = true }: { onHome: ()
   }, [menu]);
   useEffect(() => {
     function keyboard(e: KeyboardEvent) {
-      if (!active || saving || naming || studio.get().phoneControl || studio.get().exporting || studio.get().walkthrough || dialogOpen) return;
+      if (!active || saving || naming || studio.get().phoneControl || studio.get().exporting || dialogOpen) return;
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); void save(); return; }
       if (e.code === 'Space' && !menu && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const target = e.target as HTMLElement;
@@ -114,7 +112,7 @@ export default function Editor({ onHome, onOutput, active = true }: { onHome: ()
   }, [dialogOpen]);
 
   return <div className="app-shell">
-    <header className="app-header" inert={saving || s.phoneControl || s.exporting || s.walkthrough}>
+    <header className="app-header" inert={saving || s.phoneControl || s.exporting}>
       <button className="brand" aria-label="Back to projects" title="Save and return to projects" onClick={() => void save(true)}><span className="brand-mark"><Shapes size={23} strokeWidth={1.6} /></span><span>composition</span></button>
       <nav className="editor-modes" aria-label="Editor modes">
         <button className="icon-button" aria-label="Objects" title="Objects" aria-pressed={sidePanel === 'objects'} onClick={() => toggleSide('objects')}><Shapes size={19} /></button>
@@ -161,18 +159,18 @@ export default function Editor({ onHome, onOutput, active = true }: { onHome: ()
       }} />
     </header>
     <div className={`workspace ${sidePanel ? 'with-panel' : ''}`} inert={saving || s.exporting}>
-    <main inert={s.phoneControl} className={`editor-main panel-${panel}${s.selectionActive && selectedObject && !s.playing && !s.preview && !s.walkthrough ? ' has-selection' : ''}`}>
+    <main inert={s.phoneControl} className={`editor-main panel-${panel}${s.selectionActive && selectedObject && !s.playing && !s.preview ? ' has-selection' : ''}`}>
       <div className="stage-area"><Viewport active={active} />
         {s.preview && <div className="preview-banner">Suggestion preview · not applied</div>}
-        {s.selectionActive && selectedObject && s.objectId !== CAMERA_ID && !s.playing && !s.preview && !s.walkthrough && <Inspector onClose={() => studio.patch({ selectionActive: false })} />}
+        {s.selectionActive && selectedObject && s.objectId !== CAMERA_ID && !s.playing && !s.preview && <Inspector onClose={() => studio.patch({ selectionActive: false })} />}
         {notice && <div className="notice"><Check size={15} /><span>{notice}</span><button aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={14} /></button></div>}
       </div>
-      {panel === 'animate' && !s.walkthrough && <TimelinePanel />}
+      {panel === 'animate' && <TimelinePanel />}
     </main>
     {sidePanel === 'ai' && <AIPanel onClose={() => setSidePanel(null)} />}
     {sidePanel === 'objects' && <ObjectsPanel onClose={() => setSidePanel(null)} />}
     {sidePanel === 'phone' && <PhoneCameraPanel onClose={() => setSidePanel(null)} />}
-    <DirectorPanel open={sidePanel === 'director'} active={active && !s.walkthrough} onOpen={() => toggleSide('director')} onClose={() => setSidePanel(null)} />
+    <DirectorPanel open={sidePanel === 'director'} active={active} onOpen={() => toggleSide('director')} onClose={() => setSidePanel(null)} />
     {sidePanel === 'projects' && <ProjectsPanel onClose={() => setSidePanel(null)} onOpen={async id => {
       setSaving(true); studio.patch({ playing: false });
       try { await openSavedProject(id); setSidePanel(null); }

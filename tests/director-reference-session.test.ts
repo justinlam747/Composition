@@ -2,16 +2,16 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { makeProject } from '../src/core/project';
 import { DirectorSession } from '../src/core/directorSession';
 
-const mocks = vi.hoisted(() => ({ current: {} as any, turn: vi.fn(), upload: vi.fn(), prepare: vi.fn(), patch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ current: {} as any, turn: vi.fn(), execution: vi.fn(), upload: vi.fn(), patch: vi.fn() }));
 vi.mock('../src/core/store', () => ({ studio: { get: () => mocks.current, patch: mocks.patch } }));
-vi.mock('../src/core/api', () => ({ api: { directorTurn: mocks.turn, upload: mocks.upload } }));
-vi.mock('../src/scene/directorCapture', () => ({ prepareDirectorFrame: mocks.prepare, captureDirectorFrame: () => ({ image: 'data:image/jpeg;base64,YQ==', view: { position: [0, 0, 0], rotation: [0, 0, 0], fov: 45 } }) }));
+vi.mock('../src/core/api', () => ({ api: { directorTurn: mocks.turn, directorExecution: mocks.execution, upload: mocks.upload } }));
+vi.mock('../src/scene/directorCapture', () => ({ captureDirectorFrame: () => ({ image: 'data:image/jpeg;base64,YQ==', view: { position: [0, 0, 0], rotation: [0, 0, 0], fov: 45 } }) }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('localStorage', { getItem: () => null, removeItem: vi.fn() });
   mocks.current = { project: makeProject(), time: 0, selectionActive: false, directorPlacement: null };
-  mocks.turn.mockResolvedValue({ message: 'Ready' }); mocks.prepare.mockResolvedValue(undefined);
+  mocks.turn.mockResolvedValue({ message: 'Ready' });
   mocks.upload.mockImplementation(async (file: File) => ({ id: file.name.replace('.', '-'), size: file.size }));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -27,10 +27,21 @@ it('retains labeled references across turns, records submitted inputs, and clear
   expect(mocks.turn.mock.calls[1][0].references[0].label).toBe('Updated');
   s.clear(); expect(s.get().references).toEqual([]); expect(s.get().messages).toEqual([]); s.setActive(false);
 });
-it('allows image-only requests and isolates references by project', async () => {
+it('requires instructions for attachments and isolates references by project', async () => {
   const s = session(); await s.attachReferences([file()]); await s.send('');
-  expect(mocks.turn.mock.calls[0][0].text).toBe('Create an environment following the reference image');
+  expect(mocks.turn).not.toHaveBeenCalled();
   expect(new DirectorSession('another-project').get().references).toEqual([]); s.setActive(false);
+});
+it('leaves a retired generation request out of the recovered session', async () => {
+  const projectId = mocks.current.project.id, sessionId = 'session';
+  const recovery = JSON.stringify({ projectId, sessionId, executionId: 'old-request' });
+  vi.stubGlobal('localStorage', { getItem: () => recovery, removeItem: vi.fn() });
+  mocks.execution.mockResolvedValue({ status: 'ready', proposal: { projectId, sessionId, actions: [{ kind: 'generate_environment' }] } });
+  const s = session();
+  await vi.waitFor(() => expect(localStorage.removeItem).toHaveBeenCalledWith('composition-director-execution'));
+  expect(s.get().proposal).toBeNull();
+  expect(s.get().execution).toBeNull();
+  s.setActive(false);
 });
 it('deduplicates content-addressed uploads while preserving the original label', async () => {
   const s = session(); await s.attachReferences([file()]); s.labelReference('room-png', 'Workshop'); await s.attachReferences([file()]);

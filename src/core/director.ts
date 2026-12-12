@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { environmentRequestSchema, environmentSchema, type Environment } from './environment';
 import { Vector3 } from 'three';
 import { BONES, CAMERA_ID, HUMANOID_ID, HUMANOID_DIMENSIONS, clipAt, clipSourceTime, motionTime, fromQuaternion, toQuaternion, unwrapRotation, makeCamera, relativePosition, sample, uid, validateProject, type AnimationAsset, type Project, type Vec3 } from './project';
 import { applyProposal, objectFromSpec, objectSpecSchema, sceneSignature } from './proposals';
@@ -16,7 +15,6 @@ const floorPoint = z.tuple([z.number().finite().min(-20).max(20), z.literal(0), 
 const floorOffset = z.tuple([z.number().finite().min(-40).max(40), z.literal(0), z.number().finite().min(-40).max(40)]);
 const tracks = z.array(z.object({ target: z.string().max(40), channel: z.enum(['position', 'rotation', 'scale']), keys: z.array(z.object({ time, value: vector, ease: z.enum(['linear', 'smooth']) }).strict()).min(2).max(60) }).strict()).min(1).max(40);
 export const directorActionSchema = z.discriminatedUnion('kind', [
-  environmentRequestSchema.extend({ kind: z.literal('generate_environment') }),
   z.object({ kind: z.literal('set_placement'), location: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('absolute'), position: floorPoint }).strict(),
     z.object({ kind: z.literal('relative'), objectId: id, offset: floorOffset, time }).strict(),
@@ -51,7 +49,7 @@ const directorContextSchema = z.object({
 export type DirectorContext = z.infer<typeof directorContextSchema>;
 export const directorInputSchema = z.object({ sessionId: id, project: z.unknown(), context: directorContextSchema,
   executionId: id.optional(), yolo: z.boolean().optional(),
-  references: z.array(directorReferenceSchema).max(4).optional(), environmentQuality: z.enum(['standard', 'draft']).optional(),
+  references: z.array(directorReferenceSchema).max(4).optional(),
   messages: z.array(directorMessageSchema).max(30), text: z.string().trim().min(1).max(4000),
   image: z.string().max(1_400_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).optional(),
 }).strict();
@@ -61,16 +59,15 @@ export interface DirectorProposal {
   summary: string; actions: DirectorAction[]; status: 'pending' | 'approved' | 'cancelled' | 'applied'; source?: DirectorResponseSource;
 }
 export interface DirectorTurn { message: string; proposal?: DirectorProposal; source?: DirectorResponseSource }
-export interface DirectorGeneratedObject { modelAssetId?: string; referenceAssetIds: string[]; environment?: Environment }
-export type DirectorGenerationStage = 'environment' | 'object-concept' | 'object-mesh' | 'character' | 'rig' | 'motion';
+export interface DirectorGeneratedObject { modelAssetId: string; referenceAssetIds: string[] }
+export type DirectorGenerationStage = 'object-concept' | 'object-mesh' | 'character' | 'rig' | 'motion';
 export interface DirectorExecution {
   id: string; proposal: DirectorProposal; status: 'running' | 'ready' | 'failed' | 'cancelled' | 'applied';
   animations: Record<string, AnimationAsset>; generatedObjects?: Record<string, DirectorGeneratedObject>; error?: string; errorCode?: string;
   preparation?: { actionIndex: number; stage: DirectorGenerationStage };
 }
 export function directorAssetsReady(actions: DirectorAction[], execution?: DirectorExecution | null) {
-  return actions.every((action, index) => action.kind === 'generate_environment' ? !!execution?.generatedObjects?.[index]?.environment
-    : action.kind === 'generate_object' || action.kind === 'generate_character' ? !!execution?.generatedObjects?.[index]?.modelAssetId
+  return actions.every((action, index) => action.kind === 'generate_object' || action.kind === 'generate_character' ? !!execution?.generatedObjects?.[index]?.modelAssetId
     : action.kind === 'generate_motion' ? !!execution?.animations[index] : true);
 }
 export type DirectorDecision = 'approve' | 'cancel' | 'applied' | 'refresh';
@@ -81,7 +78,7 @@ export function explicitDirectorDecision(text: string): 'approve' | 'cancel' | u
 }
 
 export function directorSceneContext(project: Project, context: DirectorContext) {
-  return { environment: project.environment, projectId: project.id, signature: sceneSignature(project), duration: project.duration, ...context,
+  return { projectId: project.id, signature: sceneSignature(project), duration: project.duration, ...context,
     humanoidControls: BONES.map(({ id, name, rest }) => ({ id, name, rest })),
     objects: project.objects.filter(o => !o.hidden).map(o => ({ ...o, position: sample(project, 'model', 'position', context.time, o.id), rotation: sample(project, 'model', 'rotation', context.time, o.id), scale: sample(project, 'model', 'scale', context.time, o.id),
       ...(o.kind === 'humanoid' ? { jointPose: Object.fromEntries(BONES.map(bone => [bone.id, sample(project, bone.id, 'rotation', context.time, o.id)])) } : {}) })),
@@ -97,16 +94,11 @@ export function applyDirectorActions(project: Project, actions: DirectorAction[]
 }
 
 export function prepareDirectorActions(project: Project, actions: DirectorAction[], animations: Record<string, AnimationAsset> = {}, allowPending = false, generatedObjects: Record<string, DirectorGeneratedObject> = {}): { project: Project; placement?: Vec3 } {
-  if (actions.filter(action => action.kind === 'generate_environment').length > 1) throw new Error('Generate one environment per filming set.');
   let next = validateProject(project);
   let placement: Vec3 | undefined;
   for (const [index, raw] of actions.entries()) {
     const action = directorActionSchema.parse(raw);
-    if (action.kind === 'generate_environment') {
-      const environment = generatedObjects[index]?.environment;
-      if (!environment && !allowPending) throw new Error('The environment is not ready yet.');
-      if (environment) next.environment = environmentSchema.parse(environment);
-    } else if (action.kind === 'set_placement') {
+    if (action.kind === 'set_placement') {
       const location = action.location;
       if (location.kind === 'absolute') placement = location.position;
       else {

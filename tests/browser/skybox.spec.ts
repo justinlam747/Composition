@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { makeProject } from '../../src/core/project';
 import { panoramaHdr, panoramaPng, panoramaExr } from '../fixtures/skybox';
 
 async function state(page: Page) {
@@ -70,5 +71,35 @@ test('imports, adjusts, captures, persists, replaces and removes panoramas', asy
   await page.screenshot({ path: 'test-results/skybox.png' });
   await page.getByRole('button', { name: 'Remove skybox', exact: true }).click();
   expect((await state(page)).skybox).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test('opens a legacy scene and reuses its editable contents as a saved set', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { if (request.url().includes('missing-scenery')) errors.push(request.url()); });
+  await page.addInitScript(project => {
+    const key = 'take-one-scene-v1';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(project));
+  }, { ...makeProject(), id: 'legacy-scene', environment: { assetId: 'missing-scenery' } });
+  await page.goto('/#editor');
+  await expect(page.getByRole('region', { name: 'Scene editor', exact: true })).toHaveAttribute('aria-busy', 'false');
+  const original = await state(page);
+  expect(original.id).toBe('legacy-scene');
+  expect(original).not.toHaveProperty('environment');
+  await page.getByRole('button', { name: 'Objects', exact: true }).click();
+  await page.getByLabel('Objects section', { exact: true }).selectOption('environment');
+  await expect(page.getByRole('region', { name: 'Object preview' })).toBeHidden();
+  await page.getByLabel('Set name', { exact: true }).fill('Workshop');
+  await page.getByRole('button', { name: 'Save current set' }).click();
+  const saved = page.locator('.saved-set').filter({ hasText: 'Workshop' });
+  await saved.getByRole('button', { name: 'Create shot', exact: true }).click();
+  await expect.poll(async () => (await state(page)).id).not.toBe(original.id);
+  const shot = await state(page);
+  expect(shot.name).toBe('Workshop shot');
+  expect(shot.objects[0].id).not.toBe(original.objects[0].id);
+  expect(shot.tracks).toEqual([]);
+  await page.reload();
+  await expect.poll(async () => (await state(page)).id).toBe(shot.id);
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,3 @@
-import { Environments, worldProvider, type WorldProvider } from './environments';
 import { staticSet, type SavedSet } from '../src/core/sets';
 import { saveHumanoidTexture } from './humanoidTexture';
 import { skinSettings } from '../src/core/humanoidAppearance';
@@ -25,15 +24,14 @@ import { promptTargetSchema } from '../src/core/outputPrompts';
 import { Director } from './director';
 import { DirectorAssets } from './directorAssets';
 
-export async function createApp(options: { dataDir?: string; providers?: (store: FileStore) => Providers; phone?: PhoneRelay; worlds?: WorldProvider } = {}) {
+export async function createApp(options: { dataDir?: string; providers?: (store: FileStore) => Providers; phone?: PhoneRelay } = {}) {
   const store = new FileStore(path.resolve(options.dataDir ?? process.env.DATA_DIR ?? 'data/studio')); await store.init();
   const providers = options.providers?.(store) ?? liveProviders(store), jobs = new Jobs(store, providers); await jobs.recover();
   const objectJobs = new ObjectJobs(store, providers); await objectJobs.recover();
   const characterJobs = new CharacterJobs(store, providers.characters); await characterJobs.recover();
   const imageJobs = new ImageJobs(store, providers); await imageJobs.recover();
   const motionJobs = new MotionJobs(store, providers); await motionJobs.recover();
-  const environments = new Environments(store, options.worlds ?? worldProvider(store)); await environments.recover();
-  const director = new Director(store, providers, motionJobs, new DirectorAssets(store, objectJobs, characterJobs, 1200, environments)); await director.recover();
+  const director = new Director(store, providers, motionJobs, new DirectorAssets(store, objectJobs, characterJobs)); await director.recover();
   const app = express(); app.disable('x-powered-by');
   app.use('/api', (req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store');

@@ -10,7 +10,7 @@ describe('Gemini director provider', () => {
   it('puts the action discriminator first for Gemini structured decoding', () => {
     const schema = directorProviderSchema as any;
     const actions = schema.oneOf.find((branch: any) => branch.properties.actions).properties.actions.items.oneOf;
-    expect(actions.some((action: any) => action.properties.kind.enum.includes('generate_environment'))).toBe(true);
+    expect(actions.some((action: any) => action.properties.kind.enum.includes('generate_environment'))).toBe(false);
     for (const action of actions) expect(Object.keys(action.properties)[0]).toBe('kind');
   });
   it('uses a compact provider schema while keeping application bounds strict', async () => {
