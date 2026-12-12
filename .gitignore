@@ -6,4 +6,6 @@ data/
 !.env.example
 test-results*/
 playwright-report/
+/tmp/
 research/
+/docs/internship-research/
