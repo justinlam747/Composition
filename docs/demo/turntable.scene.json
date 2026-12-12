@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "id": "composition-turntable",
+  "rig": "take-one-mannequin-v1",
+  "name": "Turntable",
+  "duration": 4,
+  "fps": 30,
+  "demo": false,
+  "objects": [
+    {
+      "id": "camera-body",
+      "kind": "box",
+      "name": "Film camera",
+      "dimensions": [1.7,1.19,1.225],
+      "position": [0,0,0],
+      "rotation": [0,0,0],
+      "scale": [1,1,1],
+      "referenceAssetIds": [],
+      "geometry": {
+        "parts": [
+          {"shape":"box","color":"#222324","position":[0,0.475,0],"size":[1.72,0.85,0.55],"rotation":[0,0,0]},
+          {"shape":"box","color":"#a8a8a8","position":[0,0.05,0],"size":[1.74,0.1,0.57],"rotation":[0,0,0]},
+          {"shape":"box","color":"#a8a8a8","position":[0,0.965,0],"size":[1.74,0.21,0.57],"rotation":[0,0,0]},
+          {"shape":"box","color":"#343537","position":[-0.72,0.468,0.291],"size":[0.255,0.76,0.108],"rotation":[0,0,0]},
+          {"shape":"box","color":"#131415","position":[-0.735,0.469,0.35],"size":[0.198,0.76,0.019],"rotation":[0,0,0]},
+          {"shape":"box","color":"#343537","position":[0.08,1.11,-0.046],"size":[0.504,0.122,0.45],"rotation":[0,0,0]},
+          {"shape":"box","color":"#222324","position":[0.08,1.19,-0.063],"size":[0.375,0.055,0.43],"rotation":[0,0,0]},
+          {"shape":"box","color":"#222324","position":[0.08,1.08,-0.301],"size":[0.326,0.208,0.127],"rotation":[0,0,0]},
+          {"shape":"box","color":"#555555","position":[0.08,1.08,-0.367],"size":[0.23,0.117,0.009],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#222324","position":[0.608,1.123,-0.015],"size":[0.316,0.105,0.316],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#c6c6c6","position":[0.608,1.18,-0.015],"size":[0.292,0.018,0.292],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#222324","position":[-0.42,1.128,-0.035],"size":[0.281,0.12,0.281],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#343537","position":[-0.42,1.193,-0.035],"size":[0.245,0.015,0.245],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#222324","position":[-0.721,1.091,0.106],"size":[0.156,0.064,0.156],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#c6c6c6","position":[-0.721,1.126,0.106],"size":[0.136,0.031,0.136],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#131415","position":[0.08,0.49,0.309],"size":[0.918,0.1,0.918],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#a8a8a8","position":[0.08,0.49,0.377],"size":[0.88,0.044,0.88],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#222324","position":[0.08,0.49,0.577],"size":[0.834,0.374,0.834],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#131415","position":[0.08,0.49,0.555],"size":[0.867,0.197,0.867],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#a8a8a8","position":[0.08,0.49,0.701],"size":[0.84,0.022,0.84],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#131415","position":[0.08,0.49,0.767],"size":[0.856,0.084,0.856],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#343537","position":[0.08,0.49,0.805],"size":[0.757,0.022,0.757],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#0a0b0b","position":[0.08,0.49,0.818],"size":[0.69,0.021,0.69],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#414245","position":[0.08,0.49,0.831],"size":[0.536,0.02,0.536],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#0b0c0e","position":[0.08,0.49,0.847],"size":[0.494,0.015,0.494],"rotation":[90,0,0]},
+          {"shape":"sphere","color":"#212328","position":[0.08,0.49,0.853],"size":[0.399,0.399,0.07],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#a8a8a8","position":[0.675,0.762,0.285],"size":[0.113,0.036,0.113],"rotation":[90,0,0]},
+          {"shape":"box","color":"#131415","position":[0.115,0.483,-0.294],"size":[1.077,0.694,0.05],"rotation":[0,0,0]},
+          {"shape":"box","color":"#394043","position":[0.115,0.483,-0.32],"size":[0.967,0.587,0.009],"rotation":[0,0,0]},
+          {"shape":"cylinder","color":"#343537","position":[-0.611,0.478,-0.305],"size":[0.302,0.092,0.302],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#222324","position":[-0.611,0.478,-0.357],"size":[0.171,0.021,0.171],"rotation":[90,0,0]},
+          {"shape":"cylinder","color":"#131415","position":[-0.611,0.769,-0.309],"size":[0.107,0.06,0.107],"rotation":[90,0,0]}
+        ]
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "objectId": "camera-body",
+      "target": "model",
+      "channel": "rotation",
+      "keys": [
+        {
+          "id": "start",
+          "time": 0,
+          "value": [0,0,0],
+          "ease": "smooth"
+        },
+        {
+          "id": "end",
+          "time": 4,
+          "value": [0,360,0],
+          "ease": "smooth"
+        }
+      ]
+    }
+  ]
+}
