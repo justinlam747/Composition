@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { assetUrl } from '../core/api';
 import { inspectSkybox, type Skybox } from '../core/skybox';
 
@@ -8,8 +6,9 @@ export async function loadSkybox(blob: Blob) {
   const metadata = inspectSkybox(new Uint8Array(await blob.arrayBuffer()));
   const url = URL.createObjectURL(blob);
   try {
-    const texture = metadata.format === 'hdr' ? await new HDRLoader().loadAsync(url)
-      : metadata.format === 'exr' ? await new EXRLoader().loadAsync(url) : await new THREE.TextureLoader().loadAsync(url);
+    const Loader = metadata.format === 'hdr' ? (await import('three/addons/loaders/HDRLoader.js')).HDRLoader
+      : metadata.format === 'exr' ? (await import('three/addons/loaders/EXRLoader.js')).EXRLoader : THREE.TextureLoader;
+    const texture = await new Loader().loadAsync(url);
     texture.mapping = THREE.EquirectangularReflectionMapping;
     texture.colorSpace = metadata.format === 'png' || metadata.format === 'jpeg' ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
     return texture;
