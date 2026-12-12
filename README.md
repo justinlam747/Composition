@@ -1,14 +1,14 @@
 # Composition
 
-Stage a 3D scene, animate a character, and move the camera in your browser. Use the finished shot as a motion guide for AI video.
+Move your iPhone to control the camera in a 3D scene. Record the movement and edit it on the timeline.
 
-[![Composition demo showing how to build a set, pose a runner, time a jump, and move the camera](docs/demo/preview.webp)](docs/demo/composition.mp4?raw=true)
+[![Moving an iPhone changes the camera angle on a panda in Composition](docs/demo/preview.webp)](docs/demo/composition.mp4?raw=true)
 
-[**Watch the 20-second demo with sound**](docs/demo/composition.mp4?raw=true) · [Sample scene](docs/demo/leap.scene.json)
+[Watch the 12-second demo](docs/demo/composition.mp4?raw=true)
 
 ## Quickstart
 
-With [Node.js 22 or newer](https://nodejs.org/) installed, start the app in a terminal.
+Install [Node.js 22 or newer](https://nodejs.org/) and run these commands.
 
 ```sh
 git clone https://github.com/justinlam747/Composition.git
@@ -17,12 +17,8 @@ npm ci
 npm run dev
 ```
 
-Open [127.0.0.1:5173](http://127.0.0.1:5173) in Chrome or Edge. You can edit and play scenes without API keys.
+Open [127.0.0.1:5173](http://127.0.0.1:5173) in Chrome or Edge. Select **New project**, then **Create project**.
 
-**Try the shot from the demo**
+To record a camera move, follow the [iPhone setup guide](docs/phone-camera.md#setup) and start the app with `npm run dev:phone` instead of `npm run dev`. Pair the phone, select **Set starting pose**, then tap **Record**.
 
-1. Click **New project** → **Create project**.
-2. Select **⋯ → Open scene** and load `docs/demo/leap.scene.json` from the cloned folder.
-3. Select **Camera view** and press **Space** to play. Open **Animate** to edit the keyframes.
-
-For AI features, copy [`.env.example`](.env.example) to `.env`, add `GEMINI_API_KEY` for Director and `FAL_KEY` for video generation, then restart `npm run dev`.
+To try the editor without a phone, use **Open scene** in the **Scene menu** to load [the turntable example](docs/demo/turntable.scene.json). Press **Space** to play.
