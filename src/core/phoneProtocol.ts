@@ -17,11 +17,11 @@ export const phonePoseSchema = z.object({
 const streamId = z.string().uuid();
 const candidate = z.object({ candidate: z.string().max(2048), sdpMid: z.string().max(80).nullable(), sdpMLineIndex: z.number().int().min(0).max(16).nullable() }).strict();
 const signalBase = { type: z.literal('signal'), version: z.literal(1), streamId };
-export const phoneSignalSchema = z.union([
+const phoneSignalSchema = z.union([
   z.object({ ...signalBase, kind: z.literal('answer'), sdp: z.string().min(1).max(64_000) }).strict(),
   z.object({ ...signalBase, kind: z.literal('candidate'), candidate }).strict(),
 ]);
-export const previewConfigSchema = z.object({ type: z.literal('preview-config'), version: z.literal(1), streamId,
+const previewConfigSchema = z.object({ type: z.literal('preview-config'), version: z.literal(1), streamId,
   mode: z.enum(['jpeg', 'webrtc']), fps: z.union([z.literal(30), z.literal(60)]) }).strict();
 export const desktopSignalSchema = z.union([
   previewConfigSchema,
@@ -32,7 +32,7 @@ export const desktopSignalSchema = z.union([
   z.object({ ...signalBase, kind: z.literal('candidate'), candidate }).strict(),
 ]);
 const milliseconds = z.number().finite().min(0).max(60_000);
-export const phoneDiagnosticsSchema = z.object({ type: z.literal('diagnostics'), version: z.literal(1), streamId,
+const phoneDiagnosticsSchema = z.object({ type: z.literal('diagnostics'), version: z.literal(1), streamId,
   fps: z.number().finite().min(0).max(240), dropped: z.number().int().nonnegative().nullable(),
   jitterMs: milliseconds.nullable(), rttMs: milliseconds.nullable(), path: z.string().max(240),
   samples: z.array(milliseconds).max(20), timedOut: z.number().int().min(0).max(20), status: z.string().max(240),

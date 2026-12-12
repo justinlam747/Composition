@@ -15,7 +15,7 @@ export function videoDurationValid(id: VideoModelId, duration: number) {
   return Number.isInteger(duration) && duration >= model.minDuration && duration <= model.maxDuration;
 }
 
-export const VIDEO_PRICING_CHECKED_AT = '2026-09-25';
+const VIDEO_PRICING_CHECKED_AT = '2026-09-25';
 export interface VideoCostEstimate {
   currency: 'USD'; totalUsd: number; outputUsd: number; guideUsd: number; pricingCheckedAt: string;
 }

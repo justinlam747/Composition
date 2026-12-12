@@ -7,12 +7,12 @@ import { MAX_MODEL_BYTES } from '../src/core/modelAsset';
 import { prepareMeshyCharacter, prepareTripoCharacter } from './characterModels';
 import { AppError } from './storage';
 
-export const CHARACTER_MODELS = { generate: 'tripo3d/h3.1/text-to-3d', rig: 'fal-ai/meshy/rigging' } as const;
+const CHARACTER_MODELS = { generate: 'tripo3d/h3.1/text-to-3d', rig: 'fal-ai/meshy/rigging' } as const;
 const taskId = z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/);
 const file = z.object({ url: z.string().url() }).nullish();
 const generation = z.object({ model_mesh: file, model_urls: z.object({ glb: file, pbr_model: file }).optional() });
 const rigged = z.object({ rigged_character_glb: file });
-export interface CharacterTask {
+interface CharacterTask {
   status: 'queued' | 'running' | 'success' | 'failed';
   modelUrl?: string;
 }

@@ -31,7 +31,6 @@ export const api = {
   resumeCharacterJob: (id: string) => request<CharacterJob>(`/character-jobs/${encodeURIComponent(id)}/resume`, json({})),
   characterJobs: (projectId: string) => request<CharacterJob[]>(`/character-jobs?projectId=${encodeURIComponent(projectId)}`),
   createObjectJob: (input: ObjectJobInput) => request<ObjectJob>('/object-jobs', json(input)),
-  objectJob: (id: string) => request<ObjectJob>(`/object-jobs/${encodeURIComponent(id)}`),
   objectJobs: (projectId: string) => request<ObjectJob[]>(`/object-jobs?projectId=${encodeURIComponent(projectId)}`),
   capabilities: () => request<Capabilities>('/capabilities'),
   directorTurn: (input: DirectorInput, signal?: AbortSignal) => request<DirectorTurn>('/director/turns', { ...json(input), signal }),

@@ -29,7 +29,7 @@ export function directorLiveSetup(context: string, handle?: string, demo = false
     ] }],
   } };
 }
-export function allowedDirectorOrigin(origin: string | undefined) {
+function allowedDirectorOrigin(origin: string | undefined) {
   return !!origin && new Set(['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:4173', 'http://localhost:4173', `http://127.0.0.1:${process.env.PORT || 3001}`, `http://localhost:${process.env.PORT || 3001}`, process.env.APP_ORIGIN].filter(Boolean)).has(origin);
 }
 

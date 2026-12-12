@@ -16,7 +16,7 @@ export const proposalContentSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('composition'), placements: z.array(z.object({ objectId: id, position: vector, rotation: vector }).strict()).min(1).max(32) }).strict(),
   z.object({ kind: z.literal('movement'), tracks: z.array(z.object({ objectId: id, target: z.string().max(40), channel: z.enum(['position', 'rotation', 'scale']), keys: z.array(keySchema).min(2).max(60) }).strict()).min(1).max(40) }).strict(),
 ]);
-export type ProposalContent = z.infer<typeof proposalContentSchema>;
+type ProposalContent = z.infer<typeof proposalContentSchema>;
 export type ProposalKind = ProposalContent['kind'];
 export interface Proposal { id: string; mode: 'live' | 'demo'; baseSignature: string; prompt: string; content: ProposalContent }
 

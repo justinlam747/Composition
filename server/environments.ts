@@ -5,7 +5,7 @@ import { inspectModel } from '../src/core/modelAsset';
 import { AppError, type FileStore } from './storage';
 import { imageMime } from './media';
 
-export interface WorldResult {
+interface WorldResult {
   world_id: string;
   assets: { splats: { spz_urls: Record<string, string>; semantics_metadata?: { metric_scale_factor: number; ground_plane_offset: number } }; mesh?: { collider_mesh_url?: string }; thumbnail_url?: string };
 }

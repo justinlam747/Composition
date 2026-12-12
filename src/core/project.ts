@@ -106,7 +106,7 @@ export function makeObject(kind: SceneObject['kind'], count = 0): SceneObject {
   return { id: kind === 'humanoid' ? HUMANOID_ID : uid(), kind, name: kind === 'humanoid' ? 'Mannequin' : `Box ${count + 1}`,
     dimensions: kind === 'humanoid' ? [...HUMANOID_DIMENSIONS] : [1, 1, 1], position: kind === 'humanoid' ? [0, 0, 0] : [1.5 + count % 4 * 1.25, 0, -Math.floor(count / 4) * 1.25 || 0], rotation: [0, 0, 0], scale: [1, 1, 1], referenceAssetIds: [] };
 }
-export const trackId = (target: string, channel: Channel) => `${target}:${channel}`;
+const trackId = (target: string, channel: Channel) => `${target}:${channel}`;
 export const snapTime = (time: number, duration: number) => Math.round(Math.max(0, Math.min(duration, time)) * 30) / 30;
 export function makeProject(): Project {
   return { version: 2, id: uid(), rig: 'take-one-mannequin-v1', name: 'Untitled take', duration: 5, fps: 30, objects: [makeObject('humanoid')], demo: false, tracks: [] };
@@ -165,7 +165,7 @@ export function sampleTrack(track: Track | undefined, time: number, fallback: Ve
     return progress === undefined ? route?.[i] ?? MathUtils.lerp(v, b.value[i], t) : MathUtils.lerp(v, b.value[i], progress);
   }) as Vec3;
 }
-export function easeProgress(ease: Ease, t: number, power = 2) {
+function easeProgress(ease: Ease, t: number, power = 2) {
   const exponent = Math.max(.25, Math.min(4, Number.isFinite(power) ? power : 2));
   return ease === 'smooth' ? t * t * (3 - 2 * t) : ease === 'ease-in' ? t ** exponent : ease === 'ease-out' ? 1 - (1 - t) ** exponent : t;
 }
@@ -303,7 +303,7 @@ export function parseProject(raw: string): Project {
   return validateProject(p);
 }
 export const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id);
-export const validVec = (v: unknown, min = -10000, max = 10000): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max);
+const validVec = (v: unknown, min = -10000, max = 10000): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max);
 export function validateProject(input: unknown): Project {
   const p = structuredClone(input) as Project;
   if (!p || p.version !== 2 || !validId(p.id) || p.rig !== 'take-one-mannequin-v1' || p.fps !== 30 || typeof p.name !== 'string' || p.name.length > 120 ||

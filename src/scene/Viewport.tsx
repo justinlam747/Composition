@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { MousePointer2, Move, Rotate3D, Maximize, Camera, Box, Minimize2, Maximize2 } from 'lucide-react';
-import { BONES, CAMERA_ID, HUMANOID_DIMENSIONS, HUMANOID_ID, clipAt, clipSourceTime, hasCharacter, hasTarget, type Project, MAX_ROTATION_PATH_POINTS, fromQuaternion, rotationPathTo, sample, toQuaternion, unwrapRotation, type Vec3 } from '../core/project';
+import { CAMERA_ID, HUMANOID_DIMENSIONS, HUMANOID_ID, clipAt, clipSourceTime, hasTarget, type Project, MAX_ROTATION_PATH_POINTS, fromQuaternion, rotationPathTo, sample, toQuaternion, unwrapRotation, type Vec3 } from '../core/project';
 import { clipPreview } from '../core/clips';
 import { studio, useStudio } from '../core/store';
 import { refineRotationPath } from '../core/rotationPath';

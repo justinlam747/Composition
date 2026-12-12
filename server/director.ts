@@ -12,7 +12,7 @@ import { directorTargetContext, resolveDirectorMotionTargets } from '../src/core
 import { routeDirectorReferences, validateDirectorReferences } from './directorReferences';
 
 interface ExecutionRecord extends DirectorExecution { project: Project; motionJobIds: Record<string, string>; assetJobIds?: Record<string, DirectorAssetJobIds> }
-export const directorDecisionSchema = z.object({ sessionId: z.string().max(80), revision: z.number().int().positive(), decision: z.enum(['approve', 'cancel', 'applied', 'refresh']), project: z.unknown() }).strict();
+const directorDecisionSchema = z.object({ sessionId: z.string().max(80), revision: z.number().int().positive(), decision: z.enum(['approve', 'cancel', 'applied', 'refresh']), project: z.unknown() }).strict();
 export class Director {
   private locks = new Map<string, Promise<unknown>>();
   constructor(private store: FileStore, private providers: Providers, private motion: Pick<MotionJobs, 'create' | 'get'>, private assets?: DirectorAssets) {}

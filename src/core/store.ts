@@ -398,9 +398,6 @@ export const studio = {
     }
     commit(clip ? replaceClipTracks(state.project, clip.id, project.tracks) : { ...project, velocities: state.project.velocities }, undefined, selected ? { selectedKey: selected.id } : undefined);
   },
-  recordCameraTake: (asset: AnimationAsset, start: number, expectedProject: Project) => {
-    studio.recordPhoneTake(asset, start, expectedProject, CAMERA_ID);
-  },
   recordPhoneTake: (asset: AnimationAsset, start: number, expectedProject: Project, objectId: string) => {
     if (state.project !== expectedProject) throw new Error('The scene changed during recording. The take was not applied.');
     if (objectId !== CAMERA_ID && !state.project.objects.some(object => object.id === objectId && object.kind === 'humanoid' && !object.hidden)) throw new Error('The POV character is no longer available.');
@@ -439,12 +436,6 @@ export const studio = {
     if (proposal.content.kind === 'object') studio.selectObject(project.objects.at(-1)!.id);
   },
   generation: (generation: Generation) => { hasDraft = true; emit({ project: { ...state.project, generation } }); flushPersistence(); },
-  videoInstructions: (instructions: string) => {
-    const generation = state.project.generation;
-    if (!generation || generation.instructions === instructions) return;
-    emit({ project: { ...state.project, generation: { ...generation, instructions } } });
-    persist();
-  },
   rename: (name: string) => commit({ ...state.project, name: name.slice(0, 120) || 'Untitled take' }),
   duration: (duration: number) => {
     const highest = Math.max(0, ...state.project.tracks.flatMap(t => t.keys.map(k => k.time)), ...state.project.clips?.map(clip => clip.start + clip.duration) ?? [], ...state.project.velocities?.flatMap(track => [track.duration ?? 0, ...track.keys.map(key => key.time)]) ?? []);

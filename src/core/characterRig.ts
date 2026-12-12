@@ -6,7 +6,7 @@ export const CHARACTER_BONES: Record<string, [string, string]> = {
   'thigh.L': ['DEF-thigh.L', 'LeftUpLeg'], 'shin.L': ['DEF-shin.L', 'LeftLeg'], 'foot.L': ['DEF-foot.L', 'LeftFoot'],
   'thigh.R': ['DEF-thigh.R', 'RightUpLeg'], 'shin.R': ['DEF-shin.R', 'RightLeg'], 'foot.R': ['DEF-foot.R', 'RightFoot'],
 };
-export const boneName = (name: string) => name.replace(/^mixamorig\d*[:_]?/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+const boneName = (name: string) => name.replace(/^mixamorig\d*[:_]?/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 export function mapCharacterBones<T>(bones: { name: string; value: T }[]): Map<string, T> {
   const mapped = new Map<string, T>();
   for (const [id, aliases] of Object.entries(CHARACTER_BONES)) {

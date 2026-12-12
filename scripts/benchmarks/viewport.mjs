@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 const projectFile = process.argv[2], output = path.resolve(process.argv[3] || 'data/splat-viewport');

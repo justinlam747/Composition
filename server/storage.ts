@@ -4,8 +4,7 @@ import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/pro
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { validId, uid, type Project } from '../src/core/project';
-import type { Asset, Job, SavedObject } from '../src/core/api';
-import type { Proposal } from '../src/core/proposals';
+import type { Asset, Job } from '../src/core/api';
 
 export class AppError extends Error { constructor(public status: number, public code: string, message: string) { super(message); } }
 export class FileStore {
@@ -82,4 +81,3 @@ export class FileStore {
 }
 export type ProjectRecord = { project: Project; updatedAt: string };
 export type StoredJob = Job & { model: string; sourceSignature: string; fingerprint: string; baselineAssetId?: string; lastBaselineAssetId?: string };
-export type StoredRecord = ProjectRecord | Proposal | StoredJob | SavedObject;

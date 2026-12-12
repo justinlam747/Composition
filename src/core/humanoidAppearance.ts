@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const color = z.string().regex(/^#[\da-f]{6}$/i);
-export const humanoidSkinSchema = z.object({
+const humanoidSkinSchema = z.object({
   preset: z.enum(['mannequin', 'graphite', 'clay', 'spider']),
   bodyColor: color.optional(), accentColor: color.optional(),
   textureAssetId: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/).optional(),
